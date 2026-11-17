@@ -2,7 +2,10 @@
 
 `InteractionFlow.Core.ResultAPI.Entities` の `Result` は、局所的な処理の成功・失敗を明示して連結するための API です。
 この文書を、Result の契約と例外の扱いを確認する基準とします。
-旧 API からの切り替えの経緯は [新 Result API への移行記録](./RESULT_API_MIGRATION.md) を参照してください。
+
+連結などに使う主な拡張メソッドは、C# のテンプレートをもとに、独自のソースジェネレーターでビルド時に生成します。
+旧 API からの切り替えの経緯は [新 Result API への移行記録](../design-notes/RESULT_API_MIGRATION.md) を参照してください。
+
 `ReactionEnd` はこの Result を保持し、Reaction による終了結果の生成規則を付与します。
 `InteractionEnd` はそれに基づく Interaction / SystemFlow の完了を表し、Context は保持しません。
 詳細は [Reaction とフローの結果](./REACTION_RESULTS.md) を参照してください。
@@ -16,7 +19,7 @@
 - 値は暗黙変換または `AsResult()` で成功結果にできます。null と Exception 派生型は成功値にできません。
   それらをデータとして保持する必要がある場合は、非 null のコンテナー型で包みます。
 - Exception は失敗結果へ暗黙変換できます。失敗を作るために throw / catch する必要はありません。
-- 失敗は同じ名前空間の [`ResultException`](../InteractionFlow.Core/ResultAPI/Entities/ResultException.cs) で包まれ、元の例外は InnerException に保持されます。
+- 失敗は同じ名前空間の [`ResultException`](../../InteractionFlow.Core/ResultAPI/Entities/ResultException.cs) で包まれ、元の例外は InnerException に保持されます。
   既存の ResultException を伝播するときは二重に包みません。
   DEBUG ビルドでは ResultCreationStackTrace で失敗結果の生成位置を確認できます。
 
@@ -119,6 +122,6 @@ Core の `CancellationScheduler.TimeoutAsync` は、期限付き処理を実行�
 - 外部操作の失敗を担当する実装内で Result 化できているか。
 - 例外が伝播しても資源を解放し、既存データを不必要に破壊しないか。
 
-型定義と拡張は [Core の ResultAPI](../InteractionFlow.Core/ResultAPI/Entities) を参照してください。
+型定義と拡張は [Core の ResultAPI](../../InteractionFlow.Core/ResultAPI/Entities) を参照してください。
 形式変換固有の契約は [SerializationSystem](./SERIALIZATION.md)、
 ファイル保存と清掃の契約は [FileSystem](./FILESYSTEM.md) にあります。

@@ -2,7 +2,7 @@
 
 一部屋のターン制脱出ゲームで、関心別の状態、逐次・並行フローの合成、提示完了待機、
 プレイ中のポーズ・再開、リトライと終了合流を検証するサンプルです。
-設計の前提は [仕様書](../docs/specs/TURN_BASED_ESCAPE_GAME.md) を参照してください。
+初版の設計意図は [仕様書](../docs/specs/TURN_BASED_ESCAPE_GAME.md) を参照してください。
 
 ```powershell
 dotnet run --project InteractionFlow.Samples.EscapeGame
@@ -37,22 +37,20 @@ dotnet run --project InteractionFlow.Samples.EscapeGame
 | View | ウィンドウの生成・描画・閉鎖を扱う。ゲーム状態から表示・演出時間を作り、操作と描画後の完了を入力として送る |
 | Gameplay | 入力の意味を解釈し、ゲーム規則を適用して次のゲーム状態を作る |
 | Application | 入力とゲーム状態の共有、排他、一括反映、待機・通知、セッションの寿命を管理する |
-| Shared | Game・Sessionに分類した共有データ、GameInfo<T>、入力内容、Context・Access・Port契約 |
+| Shared | Game・Sessionに分類した共有データ、GameInfo<T>、入力内容、Context・Access契約 |
 | Lifetime | 共通Context基底、全体停止、終了結果の集約と例外・キャンセル時の停止方針 |
 
-Aspectsは範囲→レイヤーの順です。共有契約以外は、各Aspect内と基底Lifetimeへの依存に限定します。
-配置表は[名前空間と配置](../docs/design-notes/ESCAPE_GAME_NAMESPACE_LAYOUT.md)を参照してください。
-各AspectのProfileは自身のFunction・Interactionを登録し、EscapeGameProfileがApplyします。
-ゲーム進行のSystemFlowはEscapeGameProfile自身で登録します。
-IWindowReactionとOpenWindow / PresentFrame / CloseWindowはViewにまとめ、ViewProfileが登録します。
-LifetimeProfileはIShutdownReaction / ShutdownReaction、RequestShutdown、例外・キャンセルHandlerを登録します。
-ウィンドウ閉鎖もRaylibWindowReactionが担います。
+名前空間は Aspect、レイヤーの順に構成します。共有契約を介し、各 Aspect は自分の実装と共通の Lifetime 基盤に依存します。
+機能 Port は担当する Aspect に置き、それぞれの Profile が実装と Interaction を登録します。
 
-入力待機はGameplayのIGameInputOperation / GameInputOperation、入力配送はViewの
-IGameInputSubmissionOperation / GameInputSubmissionOperationが担当します。
-セッション終了はGameplayのIGameSessionReaction / GameSessionReactionへ分けています。
-各Profileが自身のPort・実装を登録し、Sharedには共通の状態・Access・Context契約を残します。
-ApplicationProfileとSharedProfileは構成の入口として維持しますが、現在はサービス登録を持ちません。
+- View は `IWindowOperation`、`IWindowReaction`、`IGameInputSubmissionOperation` を持ちます。
+  `OpenWindow`、`PresentFrame`、`CloseWindow` を登録し、ウィンドウの閉鎖は `RaylibWindowReaction` が行います。
+- Gameplay は入力待機の `IGameInputOperation`、ゲーム規則を適用する `IGameplayReaction`、セッション終了の `IGameSessionReaction` を持ちます。
+- Lifetime は `IShutdownReaction` とその実装、`RequestShutdown`、例外・キャンセル Handler を登録します。
+
+`EscapeGameProfile` が各 Profile を適用し、ゲーム進行の SystemFlow を登録します。
+`ApplicationProfile` と `SharedProfile` は構成の拡張点であり、現在のサービス登録は上の三つの Aspect が担当します。
+[名前空間と配置](../docs/design-notes/ESCAPE_GAME_NAMESPACE_LAYOUT.md)
 
 ## 入力・ゲーム状態・表示の流れ
 
@@ -123,12 +121,13 @@ GamePlaySystemFlowはBeginSessionの終了結果をThenAsyncで継続確認へ�
 子が終了結果を返した失敗では、そのInteractionEndを原因例外とともに保持します。
 ResolveAsyncで成功・失敗の両方をEndSessionへ接続します。後始末が先行失敗を引き継いだ場合は
 子のInteractionEndをそのまま返し、後始末にも失敗した場合は両方の原因を保持します。
-PlayTurn / HandleResultは各Reaction後に継続を明示的に判定し、失敗・正常停止ではそのReactionEndを直接返します。
-両Interactionのチェーン化は撤回し、終了トークンの直接返却を維持しています。
-WindowSystemFlow は `ThenAsync` で実行・停止・合流を接続し、集約した Result を CloseWindow へ渡します。
-`ThenErrorAsync` は失敗を FailureCollector に保持して後始末へ回復し、Close の前に蓄積した失敗を最終結果へ戻します。
-OpenからCloseまで呼び出し元スレッドを維持します。
-局所検証と当初の適用判断は [Result API の利用調査と改善案](../archives/escape-game/ESCAPE_GAME_RESULT_API_REVIEW.md) に保存しています。
+セッションを完走してリトライ要求があり、EndSession が成功し、全体停止要求がない場合に次のセッションへ進みます。
+PlayTurn / HandleResult は各 Reaction 後に継続を判定し、失敗・正常停止ではその `ReactionEnd` を直接返します。
+
+WindowSystemFlow は `ThenAsync` でフレーム実行、停止要求、未完了のゲームへのキャンセル通知、起動済みのゲームとの合流を順に接続します。
+停止要求は入力・提示・再開待機を解除します。各段階で返った失敗は `ThenErrorAsync` で `FailureCollector` に記録し、後始末を続けます。
+合流を試みた後、蓄積した失敗を `CleanupInfo` に含めて `CloseWindow` に渡します。ウィンドウ操作は Open から Close まで呼び出し元スレッドで行います。
+採用した構成と検証結果は [型付き失敗値のサンプル適用記録](../docs/design-notes/RESULT_TYPED_ERRORS_SAMPLES_REVIEW.md) を参照してください。
 
 ポーズ・省略要求はPresentFrameが入力として送り、GameplayのHandleControlInputが解釈します。
 WindowSystemFlowがフレームごとにこの独立した制御経路を実行するため、
@@ -146,23 +145,25 @@ LifetimeContextはLifetimeの保持・取得・参照解放を共通化し、共
 ContextInheritanceで親の値探索とCancellation共有を独立に指定します。
 固定AccessとEntryによる差し替えはLifetimeContextの共通検証で拒否します。
 
-更新中のゲーム状態、表示変換、Taskの起動や合流をContext自身の責務にはしません。
-停止・終了では入力・提示・再開待機を解除し、ゲーム実行を合流してからCloseへ進みます。
-CleanupInfoで先行結果と終了種別を渡し、終了処理自身の失敗を失わない構成を維持しています。
+Context は状態へのアクセスを提供します。状態の反映は Gameplay と Application、表示変換は View、実行の寿命は SystemFlow が担当します。
+終了時には、SystemFlow が使用する `CleanupInfo` で先行結果と終了種別を渡し、先行失敗と後始末の失敗を扱います。
 
 ## 検証
 
-今回の見直しではEscapeGame155件と他470件の全625テストを確認しています。
-開始・結果提示・入力受付の失敗Resultについて、後続の打ち切りと元の失敗結果の保持を確認しています。
-範囲・不足への対応・維持した重複の理由は[テスト点検](../docs/design-notes/ESCAPE_GAME_TEST_COVERAGE.md)を参照してください。
-ゲームの解法・勝敗・リトライ、ポーズ・キャンセル・終了の競合、古い提示への通知に加え、
-不変Snapshot、並行更新の取りこぼし防止、失敗した更新の非公開、Viewでの表示変換・時計を検証します。
-旧案固有の受付ポリシー・待機IDテストは廃止し、現在のデータ境界を検証するテストへ置き換えました。
+描画 API を代替した自動テストでは、解法・勝敗・リトライ、ポーズ・キャンセル・終了の競合、古い提示キーへの通知を検証します。
+開始・結果提示・入力受付が失敗 Result を返した場合は、後続を打ち切り、元の失敗結果を保持することを確認します。
+不変 Snapshot、並行更新、失敗した更新の非公開、View の表示変換と時計も個別に検証します。
+テストの範囲と追加したケースは[テスト点検](../docs/design-notes/ESCAPE_GAME_TEST_COVERAGE.md)に記録しています。
+チェーン採用時のテスト件数は [Result チェーンの検証記録](../archives/escape-game/ESCAPE_GAME_RESULT_CHAIN_PLAN.md#検証結果) にあります。
 
-分離前の実画面確認では、W/Dによる選択、Enter確定、ターン進行、ポーズ・Pでの再開、敗北表示、Rでのリトライ、Exit終了を確認しました。
-分離後は描画APIを置き換えたフロー実行とViewの状態変換・時計のテストで同じ進行を検証しています。
+2026-11-11 に保存された分離前の実画面確認には、W/Dによる選択、Enter確定、ターン進行、ポーズ・Pでの再開、敗北表示、
+Rでのリトライ、Exit終了の記録があります。旧案の受付ポリシー・待機 ID のテストをデータ境界のテストに置き換えた経緯も、
+同じ記録にあります。[過去の改修・検証記録](../archives/escape-game/IMPLEMENTATION_HISTORY.md)
 
-.NET 10.0.14 / x64、TieredCompilation=0、20,000回ウォームアップ、200,000回×3の描画なし簡易計測は次のとおりです。
+### 描画なしの計測
+
+2026-11-11 の状態分離時点（`f353e572`）の描画なし簡易計測です。
+条件は .NET 10.0.14 / x64、TieredCompilation=0、20,000回ウォームアップ、200,000回×3です。
 
 | 対象 | 割り当て | 時間の目安 |
 | --- | ---: | ---: |

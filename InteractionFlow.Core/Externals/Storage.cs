@@ -55,6 +55,7 @@ namespace InteractionFlow.Core.Externals
         /// 削除できない値がある場合は、各失敗を <see cref="AggregateException"/> に集約した失敗結果。
         /// </returns>
         /// <remarks>
+        /// すべての値の削除可否を事前に検査し、失敗した場合は登録を維持します。
         /// <see cref="CanRemoveValue(TKey, TValue)"/> 自身が例外を送出した場合、その例外は集約せずに伝播します。
         /// </remarks>
         public Result ClearWithoutDispose()
@@ -73,8 +74,9 @@ namespace InteractionFlow.Core.Externals
         /// 保持しているすべての値を登録から削除し、破棄可能な値は破棄します。
         /// </summary>
         /// <remarks>
+        /// すべての値の削除可否を事前に検査し、失敗した場合は登録を維持します。
         /// <see cref="CanRemoveValue(TKey, TValue)"/> 自身が例外を送出した場合、その例外は集約せずに伝播します。
-        /// 破棄中に例外が発生した場合も、すべての値について破棄を試み、登録状態を初期化してから例外を送出します。
+        /// 破棄中に例外が発生した場合も、すべての破棄可能な値について破棄を試み、登録を解除してから例外を集約して送出します。
         /// </remarks>
         /// <returns>
         /// すべての値を削除できた場合は成功結果。

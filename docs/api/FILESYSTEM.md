@@ -43,6 +43,9 @@ Load の oldValue は再利用のための別契約なので、失敗 Result で
 
 ## FilePersistence
 
+派生型では、検証済みの絶対ファイルパスを解決する protected ヘルパー
+`FilePersistence.GetFilePath(rootPath, id)` を利用できます。
+
 ### 派生例
 
 ```csharp
@@ -119,8 +122,8 @@ protected abstract Task<Result<TDirectoryId[]>> GetDirectoryIds(string rootPath)
 ```
 
 各拡張点には、その操作で確定・検証した絶対パスを渡します。ルートを取り直す必要はありません。
-派生実装が別の ID のパスも必要とする場合は、確定済みルートを受け取る各基底の
-`GetDirectoryPath(rootPath, id)` / `GetFilePath(rootPath, id)` を利用できます。
+派生型が別の ID のパスを必要とする場合は、確定済みルートを渡して protected ヘルパー
+`DirectoryPersistence.GetDirectoryPath(rootPath, id)` を利用できます。
 
 ### 準備と削除
 
@@ -186,7 +189,8 @@ GetAllIds が探索基準としてルートを使用することは許可しま�
 | public GetFileName / GetFileId | protected GetRelativePathWithoutExtension / GetIdFromRelativePathWithoutExtension |
 | GetDirectoryName / GetDirectoryId | protected GetRelativeDirectoryPath。逆変換は列挙実装が必要に応じ定義 |
 | GetAllIds override（Directory） | protected GetDirectoryIds(rootPath) |
-| GetFilePath(id) / GetDirectoryPath(id) | protected GetFilePath(rootPath, id) / GetDirectoryPath(rootPath, id) |
+| GetFilePath(id) | `FilePersistence` の protected `GetFilePath(rootPath, id)` |
+| GetDirectoryPath(id) | `DirectoryPersistence` の protected `GetDirectoryPath(rootPath, id)` |
 | 公開 DirectoryUtility / CreateDirectories ラッパー | 基底のパス解決と、準備拡張点または標準 Directory API |
 
 旧 API のエイリアスは提供しません。Core と SerializationSystem の型の契約は維持し、

@@ -2,7 +2,7 @@
 
 2026年11月15日に新 Result API の試作を始め、16日にジェネレーターを実装し、17日に旧 API からの切り替えを完了しました。
 最初の試作は `ece62c9`、利用側の移行を計画する基準は `416ff74`、型の配置をそろえた最終コミットは `fe8a410` です。
-現在の契約と使い方は [Result API](./RESULT.md) を参照してください。
+現在の契約と使い方は [Result API](../api/RESULT.md) を参照してください。
 
 ## 開発の前提と背景
 
@@ -13,8 +13,8 @@
 局所検証と SystemFlow で Result を使い、`PlayTurn` と `HandleResult` では、
 失敗・停止時に既存の終了トークンを返す経路を採用しました。
 この先行検討では、チェーン化しても終了処理の順序、先行失敗、終了トークンの同一性を保つ必要がありました。
-[EscapeGame の Result 利用調査](../archives/escape-game/ESCAPE_GAME_RESULT_API_REVIEW.md)、
-[Result チェーン再設計プラン](../archives/escape-game/ESCAPE_GAME_RESULT_CHAIN_PLAN.md)
+[EscapeGame の Result 利用調査](../../archives/escape-game/ESCAPE_GAME_RESULT_API_REVIEW.md)、
+[Result チェーン再設計プラン](../../archives/escape-game/ESCAPE_GAME_RESULT_CHAIN_PLAN.md)
 
 新 API の試作は、値なし、成功値付き、成功値と失敗値付きの3種類に、共通の分岐規則を適用する設計から始まりました。
 型の組み合わせごとに `Then` や `ThenError` の本体を記述する代わりに、
@@ -33,8 +33,8 @@
 16日には、Result 型の指定を `ResultAPITarget` に集約し、`d761fb1` で生成規則と実装順を文書化しました。
 変換候補は、引き継ぐ値や例外を受け取れるファクトリが成立する場合に絞りました。
 同じ呼び出しに対して同じ処理になる候補はまとめ、曖昧なファクトリや互換性のない手書き宣言には診断を出す方針を定めました。
-[テンプレート](../InteractionFlow.Core/ResultAPI/Entities/ResultTemplate.cs)、
-[ジェネレーターの設計とロードマップ](../archives/result-api/RESULT_API_GENERATOR_PLAN.md)
+[テンプレート](../../InteractionFlow.Core/ResultAPI/Entities/ResultTemplate.cs)、
+[ジェネレーターの設計とロードマップ](../../archives/result-api/RESULT_API_GENERATOR_PLAN.md)
 
 ### 生成器の実装と検証
 
@@ -51,8 +51,8 @@ LLM を用いた開発でも、対象の処理とその入出力に関係する�
 `2c0aaca` で Result のプロパティに付けた属性から成功・失敗の区分と順序を決める方式に変えました。
 `Result<T, TError>` の失敗では、この順序に沿って例外と失敗値をコールバックへ渡します。
 続いて同じ型への連結では既存の結果をそのまま引き継げるようにし、生成先で同名の型が競合する場合の型名の修飾も検証しました。
-[ジェネレーターの入口](../InteractionFlow.ResultAPIGenerator/ResultApiGenerator.cs)、
-[ジェネレーターのテスト](../InteractionFlow.Analyzers.Tests/ResultApiGeneratorTests.cs)
+[ジェネレーターの入口](../../InteractionFlow.ResultAPIGenerator/ResultApiGenerator.cs)、
+[ジェネレーターのテスト](../../InteractionFlow.Analyzers.Tests/ResultApiGeneratorTests.cs)
 
 ### 非同期の受け手とコールバック
 
@@ -107,8 +107,8 @@ UI コンテキストから呼ぶ場合、未完了 Task を待った後の変�
 現行 API の **286件のオーバーロード**を生成・管理しています。
 内訳は同期版26件、`Task` 版130件、`ValueTask` 版130件です。
 同期版の拡張クラスには、これに加えて手書きの `AsResult` が1件あります。
-[テンプレート関数の定義](../InteractionFlow.Core/ResultAPI/Entities/ResultTemplate.cs)、
-[生成後のメソッド数の検証](../InteractionFlow.Analyzers.Tests/ResultApiGeneratorTests.cs#L75)
+[テンプレート関数の定義](../../InteractionFlow.Core/ResultAPI/Entities/ResultTemplate.cs)、
+[生成後のメソッド数の検証](../../InteractionFlow.Analyzers.Tests/ResultApiGeneratorTests.cs#L75)
 
 `Result`、`Result<T>`、`Result<T, TError>`、`ResultException` は
 `InteractionFlow.Core.ResultAPI.Entities` にそろいました。

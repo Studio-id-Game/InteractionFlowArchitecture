@@ -50,15 +50,12 @@ using var root = new FlowContext().With(new SessionState());
 using var child = new FlowContext(root).With(new SampleMode());
 ```
 
-親なしはルート、親ありは独立した追加値を持つ子です。子は親の CancellationObject を共有します。
-追加値を新しい順に探索し、その後 TryGetCore へ委譲します。
-既定の TryGetCore は親を探索し、ルートでは Cancellation を提供します。
-親スコープの上書きも維持します。値の追加は Cancellation プロパティの参照先を変更しません。
+ルートは独自の `CancellationObject` を持ちます。この例の子は `FlowContext(root)` の既定値 `All` により、
+親の値探索を引き継ぎ、同じ `CancellationObject` を共有します。
 
 ### 親から引き継ぐ範囲
 
-`FlowContext(parent, ContextInheritance)`で値探索とCancellation共有を別々に指定できます。
-ContextInheritanceはFlags列挙型です。既存の`FlowContext(parent)`はAll相当で、挙動は変わりません。
+`FlowContext(parent, ContextInheritance)` で継承範囲を指定できます。`ContextInheritance` はフラグ列挙型です。
 
 | 指定 | 親の値探索 | Cancellationプロパティ |
 | --- | --- | --- |
@@ -75,10 +72,12 @@ using var restricted = new FlowContext(parent, ContextInheritance.Cancellation);
 using var independent = new FlowContext(parent, ContextInheritance.Values);
 ```
 
-Valuesはコピーではなく親への探索です。子の追加値とTryGetCoreを先に処理し、その後で親を探索します。
-Valuesを指定しなければ親の探索参照を保持せず、既定TryGetCoreは自身のCancellationを提供します。
-Cancellationを指定しなければ、構築時に親のCancellationプロパティを読みません。
-親はNoneを含む全モードで必須です。nullはArgumentNullException、未定義ビットはArgumentOutOfRangeExceptionです。
+追加値は新しい順に調べ、要求型に代入可能な値が見つからなければ `TryGetCore` に委譲します。
+派生型は独自値がなければ `base.TryGetCore` を呼びます。基底実装は `Values` 指定時に親を探索し、それ以外は自身の `Cancellation` を候補とします。
+`Values` は親への参照を保持し、親の `TryGet` に委譲します。親が追加値で上書きした結果もこの経路で取得します。
+`Cancellation` プロパティの参照先は構築時に確定し、`With` で値を追加した後も有効です。
+親の `Cancellation` プロパティを構築時に読むのは、`Cancellation` を指定した場合です。
+親は `None` を含む全モードで必須です。null は `ArgumentNullException`、未定義ビットは `ArgumentOutOfRangeException` になります。
 
 **Cancellationプロパティと、文脈値としてのCancellationObject取得は独立しています。**
 Valuesのみの場合、プロパティは独自のCancellationですが、TryGetは親の結果をそのまま使用します。
@@ -86,18 +85,18 @@ Valuesのみの場合、プロパティは独自のCancellationですが、TryGe
 親がCancellationObjectを値として提供しなければ、子のTryGetもfalseになり、自身へ再フォールバックしません。
 Interactionの実行制御対象はCancellationプロパティです。
 
-各モードとも親・追加値・共有Cancellationの所有権を取得しません。
+### 破棄と派生型
+
 値探索を引き継いだ子は、ローカル取得で見つからず破棄済みの親へ到達すると取得に失敗します。
 Cancellationのみを引き継いだ子は親を探索しないため、親の破棄後も共有Cancellationを利用できます。
 
-派生型の public override TryGet は protected override TryGetCore へ移行します。
-独自値がなければ base.TryGetCore を呼びます。追加値は派生型の値にも優先されます。
-
 公開の With / TryGet / Dispose は非 virtual で、破棄後の取得・追加を共通で拒否します。
-DisposeCore は基底の管理状態を解放した後に一度だけ呼び、例外もそのまま伝播します。
-親・追加した値や Entry・Cancellation は破棄せず、Cancellation は破棄後も参照可能です。
+破棄時は Context 自身の管理状態を解放し、その後に派生型の `DisposeCore` を一度だけ呼びます。フックの例外はそのまま伝播します。
+親、追加値や Entry、Cancellation の寿命は各所有者が管理します。たとえば DI スコープから借りた追加値は、提供元のスコープが管理します。
+Cancellation は Context の破棄後も参照可能です。
 派生型の独自プロパティのアクセスや、並行利用の安全性まで保証するものではありません。
 
+派生型の public override TryGet は protected override TryGetCore へ移行します。
 旧 ScopedFlowContext は削除しました。new ScopedFlowContext(parent) は new FlowContext(parent) へ、
 ルートを包んでいた new ScopedFlowContext(new FlowContext()) は new FlowContext() へ変更してください。
 
@@ -133,4 +132,4 @@ protected override void ValidateAdditionalValue<T>(T value)
 
 登録時の型・実際の型・interface・Entry をどこまで調べるかは派生型の責任です。
 Core は汎用的な上書き禁止規則や、追加後に変更された RefEntry の値まで保証しません。
-設計の背景は [追加値バリデーター](./design-notes/CONTEXT_ADDITIONAL_VALUE_VALIDATION.md) を参照してください。
+設計の背景は [追加値バリデーター](./../design-notes/CONTEXT_ADDITIONAL_VALUE_VALIDATION.md) を参照してください。

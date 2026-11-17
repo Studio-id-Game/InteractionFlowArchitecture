@@ -4,7 +4,7 @@
 
 Parrot の新 Core / Standard 移行を振り返った議論の記録です。
 当初の検討案と、その後の採用結果を記録します。未採用の API 名は仮称です。
-現行契約は [Standard Console](../CONSOLE.md) を参照してください。
+現行契約は [Standard Console](../api/CONSOLE.md) を参照してください。
 
 ## 2026-11-08 の決定と実装
 
@@ -33,10 +33,10 @@ TimeoutAsync(TimeSpan timeoutTime, Task<Result> task) は処理と期限を競�
 その後 Core へ移設し、各予約を開始時の状態へ結び付けました。
 リセット後の古い予約は通知を省略し、次の状態へ影響しません。
 世代操作は内部 API のみに閉じています。
-契約と使用例は [CancellationScheduler](../CANCELLATION_SCHEDULER.md) を参照してください。
+契約と使用例は [CancellationScheduler](../api/CANCELLATION_SCHEDULER.md) を参照してください。
 
 以下は決定前の検討記録です。
-現行の接続契約は [Standard Console](../CONSOLE.md#ctrlc-の接続) を参照してください。
+現行の接続契約は [Standard Console](../api/CONSOLE.md#ctrlc-の接続) を参照してください。
 
 ## CancellationObject の登録・待機契約の更新（2026-11-08）
 
@@ -44,7 +44,7 @@ Task 登録も IDisposable のスコープへ変更し、正常終了時に登�
 待機中はキャンセル状態を維持し、全対象の終了後にリセットします。待機中の新規登録・重複待機は拒否します。
 旧 WaitAndResetAsync は非推奨化を経て削除しました。WaitForTasksAndResetCancellationAsync を使用します。
 即時・遅延完了で失敗集約を共通化し、通知中 Source の破棄は通知終了まで遅延します。
-現在の契約は [CancellationObject](../CANCELLATION.md) を参照してください。
+現在の契約は [CancellationObject](../api/CANCELLATION.md) を参照してください。
 
 ## 問題の整理
 

@@ -2,7 +2,9 @@
 
 > **完了済みの設計記録**
 > Result API の移行は 2026年11月17日に完了しました。本文は検討当時の記録です。
-> 現行の契約は [Result API](../../docs/RESULT.md)、経緯は [移行記録](../../docs/RESULT_API_MIGRATION.md) を参照してください。
+> 現行の契約は [Result API](../../docs/api/RESULT.md)、経緯は [移行記録](../../docs/design-notes/RESULT_API_MIGRATION.md) を参照してください。
+> 2026-11-17 の `b110ada` で WindowSystemFlow と GamePlaySystemFlow にチェーンを採用し、PlayTurn と HandleResult は直接返却を維持しました。
+> 採用内容は [サンプル適用記録](../../docs/design-notes/RESULT_TYPED_ERRORS_SAMPLES_REVIEW.md) を参照してください。
 
 作成日: 2026-11-11。
 基準コミット: `02a70f8`（局所検証のResult化、TryAllocateSession、回帰テストと調査記録）。
@@ -190,7 +192,7 @@ ThenErrorを使う場合は、失敗を保持したうえで「リトライし�
 
 ## 送出例外、キャンセル、資源の所有
 
-[Resultの契約](../../docs/RESULT.md)を維持する。
+[Resultの契約](../../docs/api/RESULT.md)を維持する。
 ThenErrorは失敗Resultに反応し、コールバックの送出例外やキャンセル済みTaskを捕捉しない。
 連結関数へ自動捕捉を追加しない。
 
@@ -277,4 +279,4 @@ Portの返却型変更や専用の継続型を必要とする場合は、その�
 
 関連: [利用設計](../../docs/guides/INTERACTIONFLOW_APPLICATION_DESIGN.md)、
 [描画環境への接続](../../docs/guides/RENDERING_LIBRARY_INTEGRATION.md)、
-[Result API](../../docs/RESULT.md)、[終了結果](../../docs/REACTION_RESULTS.md)。
+[Result API](../../docs/api/RESULT.md)、[終了結果](../../docs/api/REACTION_RESULTS.md)。

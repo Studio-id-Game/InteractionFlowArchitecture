@@ -123,4 +123,4 @@ GetScheduler / TimeoutAsync / TimeoutAsync<T> の呼び出し形式は同じで�
 失敗 Result・例外・キャンセル完了の保持、複数例外、予約解除、並行破棄、コールバック内の破棄を検証します。
 CancellationSchedulerGenerationTests.cs では古い予約、新世代への再利用、通知中・別スレッドからのリセットを検証します。
 
-関連: [Result API](./RESULT.md)、[寿命管理の検討記録](./design-notes/CANCELLATION_LIFETIMES.md)
+関連: [Result API](./RESULT.md)、[寿命管理の検討記録](./../design-notes/CANCELLATION_LIFETIMES.md)

@@ -4,10 +4,10 @@
 
 この文書は、専用 Context のプロパティ公開と追加値の上書きを検討する中で合意した設計方針を記録します。
 Core の `FlowContext.ValidateAdditionalValue<T>(T value)` として実装済みです。
-現行の呼び出し順序と制約範囲は [文脈値の取得](../CONTEXT_VALUES.md) にも記載しています。
+現行の呼び出し順序と制約範囲は [文脈値の取得](../api/CONTEXT_VALUES.md) にも記載しています。
 
 関連: [Interaction の Context 型を引き継ぐ契約の検討](./TYPED_INTERACTION_CONTEXT.md)、
-[文脈値の取得](../CONTEXT_VALUES.md)
+[文脈値の取得](../api/CONTEXT_VALUES.md)
 
 ## 背景
 

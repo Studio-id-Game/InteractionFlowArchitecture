@@ -60,7 +60,7 @@ namespace InteractionFlow.Core.Entities.Contexts
         /// <remarks>破棄後も参照できます。Context の破棄でキャンセル・リセットは行いません。</remarks>
         public CancellationObject Cancellation { get; }
 
-        /// <summary>文脈値を追加します。同じ型を後から追加すると探索時に優先されます。</summary>
+        /// <summary>文脈値を追加します。要求型に代入可能な追加値のうち、新しい値が探索時に優先されます。</summary>
         /// <typeparam name="T">追加する値の型。</typeparam>
         /// <param name="value">追加する非 null の値。</param>
         /// <returns>現在のコンテキスト。</returns>

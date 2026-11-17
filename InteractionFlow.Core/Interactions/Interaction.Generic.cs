@@ -46,8 +46,12 @@ namespace InteractionFlow.Core.Interactions
         /// <remarks>
         /// 渡されたコンテキストの所有権は取得せず、破棄しません。
         /// 本体で発生した例外とキャンセルは対応する Reaction ポートへ委譲しますが、
-        /// そのポート自身が例外を送出した場合は終了結果を生成せず、その例外を呼び出し側へ伝播します。
+        /// ポート自身が例外を送出した場合は、その例外を呼び出し側へ伝播します。
+        /// キャンセル後始末に失敗し、待機結果やポートの終了結果で必要な失敗を保持できない場合は、
+        /// 元のキャンセル・後始末の失敗・存在するポート側の失敗を <see cref="AggregateException"/> に保持して送出します。
+        /// ポートの送出例外も、後始末に失敗した場合は必要に応じて集約します。
         /// </remarks>
+        /// <exception cref="AggregateException">キャンセルと後始末の失敗を保持するために基底実装が例外を集約した場合。</exception>
         /// <exception cref="Exception">例外処理またはキャンセル処理を担当するポートから未処理の例外が伝播した場合。</exception>
         public async Task<InteractionEnd> ExecuteAsync(TContext context)
         {

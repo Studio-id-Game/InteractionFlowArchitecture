@@ -76,16 +76,27 @@ Cancel は内部ロック内で通知対象を確保し、ロックを外して�
 
 ## Interaction との連携
 
-Interaction は本体を開始する前に完了通知 Task を登録し、登録スコープを Port の処理まで保持します。
-本体が返した Task のキャンセルでは OnCancellation を待ち、その完了を確定してから CancellationPort へ進みます。
-本体が Task を返す前の同期キャンセル例外と、開始前キャンセルでは OnCancellation を呼びません。
+Interaction は開始前に `context.Cancellation` を検査します。その検査を通過すると、完了通知 Task を登録して本体を呼び出します。
+登録スコープは Port の処理が終わるまで保持し、最後に解除します。
 
-- 正常終了・通常例外でも、最後に登録を解除します。
-- 後始末の失敗は通知 Task へ保持し、標準 CancellationHandling が待機結果として取得します。
-- Port 自身が失敗したりリセットを省略したりして、その失敗を保持できない場合は、
-  Interaction が元のキャンセル・後始末・Port の失敗を保持した例外を伝播します。
-- 待機結果へ後始末の失敗を渡した後は、Port が成功へ回復した場合や別の失敗へ変換した場合も、その判断を尊重します。
-- Port の結果・例外に元のキャンセルと後始末の失敗が既に含まれていれば、再集約しません。
+| 経路 | 基底の動作 |
+| --- | --- |
+| 開始前にキャンセル済み | 本体・`OnCancellation` を実行せず、`CancellationPort` に委譲する |
+| 本体が `ValueTask<ReactionEnd>` を返す前に `OperationCanceledException` を同期送出 | `OnCancellation` を経由せず、完了通知を確定して `CancellationPort` に委譲する |
+| 返された `ValueTask<ReactionEnd>` を消費するときに `OperationCanceledException` が発生 | `OnCancellation` の Task を待ち、完了通知を確定してから `CancellationPort` に委譲する |
+| 本体が失敗を保持する `ReactionEnd` を返す | その結果を `InteractionEnd` に変換する |
+
+標準の `CancellationHandling` は前処理、`WaitForTasksAndResetCancellationAsync`、後処理の順に実行します。
+独自の `ICancellationPort` では待機・リセットを含む処理を実装側が決めます。
+
+後始末に失敗した場合は、次のように失敗を扱います。
+
+- `OnCancellation` が例外で終了した場合やキャンセルされた場合は、その例外を通知 Task に保持します。
+- Port が結果を返した場合、待機・リセットが通知 Task の失敗を収集していれば、Port による回復・変換結果を採用します。
+  収集されていない場合は、返された結果に元のキャンセルと後始末の失敗が含まれていることを確認します。
+- Port が例外を送出した場合は、その例外に元のキャンセルと後始末の失敗が含まれていることを確認します。
+- 必要な失敗が欠けているときは、基底が `AggregateException` を送出します。
+  元のキャンセル、後始末の失敗、Port 側の例外があればそれも、重複を避けて保持します。
 
 OnCancellation 内で同じ対象の待機・リセットを待つことや、共有対象で親子 Interaction が互いを待つ構成は、
 循環待機を作り得ます。この改修は Interaction ネストを可能にするものではありません。
@@ -107,4 +118,4 @@ Scheduler が無効な世代の通知を省略しても、その対象 Task の�
   同じ CancellationObject を共有した直接の ExecuteAsync 呼び出しへの置換は、循環待機を起こし得ます。
 - 従来と異なり、状態のリセットは待機完了後です。待機中の新規登録は拒否します。
 
-関連: [CancellationScheduler](./CANCELLATION_SCHEDULER.md)、[ライブラリ実装の詳細](./LIBRARY_IMPLEMENTATION_DETAIL.md)
+関連: [CancellationScheduler](./CANCELLATION_SCHEDULER.md)、[ライブラリ実装の詳細](./../LIBRARY_IMPLEMENTATION_DETAIL.md)

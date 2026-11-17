@@ -22,9 +22,10 @@ namespace InteractionFlow.Core.ExternalPorts
         /// 読み込みに失敗した場合、または読み込み結果の件数が Entry の件数と一致しない場合は失敗結果。
         /// </returns>
         /// <remarks>
-        /// 各 Entry の現在値は <see langword="null"/> を許容した配列として
-        /// <see cref="IPersistencePort{TPersistenceId, TValue}.Load(TPersistenceId, Result{TValue})"/> の
-        /// <c>oldValue</c> に渡します。読み込み結果が <see langword="null"/> の要素は更新せず、
+        /// 配列用 Port の <c>Load</c> には、ID の配列と、各 Entry の現在値の配列を渡します。
+        /// 現在値の配列は、その配列自体を成功値とする <c>Result&lt;TValue?[]&gt;</c> として
+        /// <c>oldValue</c> に渡します。配列の各要素は <see langword="null"/> を取り得ます。
+        /// 読み込み結果が <see langword="null"/> の要素は更新せず、
         /// 非 <see langword="null"/> の要素だけを対応する Entry に設定します。
         /// 同じ Entry に対する並行呼び出しは同期せず、後から完了した呼び出しが現在値を上書きする場合があります。
         /// </remarks>

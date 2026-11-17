@@ -6,10 +6,10 @@ Parrot 移行後の振り返りを受けた設計検討の記録です。
 ユーザーの検討方針と、それに対するエージェントの意見を区別して残します。
 コード生成は未実装です。後続の合意と未決定事項は
 [Analyzer と Context 引数ジェネレーターの計画](./ANALYZER_AND_CONTEXT_GENERATOR_PLAN.md) にまとめています。ReactionEnd の Result 保持と InteractionEnd の Context 保持廃止を試行しました。
-現行仕様は [Reaction とフローの結果](../REACTION_RESULTS.md) を参照してください。
+現行仕様は [Reaction とフローの結果](../api/REACTION_RESULTS.md) を参照してください。
 以下の検討記録は変更前の背景を含みます。
 必須値取得の最小 API として GetRequired<T>() と専用例外を追加しました。
-現在の運用は [文脈値の取得](../CONTEXT_VALUES.md) を参照してください。
+現在の運用は [文脈値の取得](../api/CONTEXT_VALUES.md) を参照してください。
 
 ## Context の契約保証
 
@@ -83,7 +83,7 @@ ReactionEnd 周りについて、Result との統合を検討中です。
 
 ### 特に確認したい意味の違い
 
-[Result API](../RESULT.md) を現行契約の基準として、次を検討します。
+[Result API](../api/RESULT.md) を現行契約の基準として、次を検討します。
 
 - Result の失敗は ResultException で包まれます。現在の ReactionEnd.HasCanceled は例外を直接
   OperationCanceledException と比較するため、単純な格納形式の置換ではキャンセル判定が変わります。

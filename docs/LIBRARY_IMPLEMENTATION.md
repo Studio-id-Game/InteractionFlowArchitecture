@@ -175,7 +175,7 @@ Program　 :  SystemFlowBuilder で作成した SystemFlowHandler を通じて S
 
 ## Hello Door で見る一周の流れ <a id="hello-door-flow"></a>
 
-`InteractionFlow.Samples.HelloDoor` では、この実行経路は次ようになります。
+`InteractionFlow.Samples.HelloDoor` では、この実行経路は次のようになります。
 
 ```text
 Program　 :  ScopeBuilder で、IDoorOperation/Reaction の実装を指定する
@@ -193,18 +193,18 @@ Program　 :  ScopeBuilder で、IDoorOperation/Reaction の実装を指定す�
 | --- | --- | --- |
 | `Program` | `HelloDoor` を実行する | [`Program.cs`](../InteractionFlow.Samples.HelloDoor/Program.cs)、[`SystemFlowBuilder.cs`](../InteractionFlow.Standard/Builders/SystemFlowBuilder.cs)、[`SystemFlowHandler.cs`](../InteractionFlow.Core/Builders/SystemFlowHandler.cs)、[`FlowContext.cs`](../InteractionFlow.Core/Entities/Contexts/FlowContext.cs)、[`DoorState.cs`](../InteractionFlow.Samples.HelloDoor/Entities/DoorState.cs) |
 | `DoorSystemFlow` | `User` とドアの関係を構築する | [`DoorSystemFlow.cs`](../InteractionFlow.Samples.HelloDoor/SystemFlows/DoorSystemFlow.cs)、[`SystemFlow.cs`](../InteractionFlow.Core/SystemFlows/SystemFlow.cs) |
-| `OperateDoor` | ドアの開閉操作を適用する | [`OperateDoor.cs`](../InteractionFlow.Samples.HelloDoor/Interactions/OperateDoor.cs)、[`Interaction.cs`](../InteractionFlow.Core/Interactions/Interaction.cs)、[`DoorCommand.cs`](../InteractionFlow.Samples.HelloDoor/Entities/DoorCommand.cs) |
-| `IDoorOperation` | `User` 操作 を `DoorCommand` に変換する | [`IDoorOperation.cs`](../InteractionFlow.Samples.HelloDoor/ExternalPorts/OperationPorts/IDoorOperation.cs)、[`ConsoleDoorOperation.cs`](../InteractionFlow.Samples.HelloDoor/Externals/Operations/ConsoleDoorOperation.cs) |
-| `IDoorReaction` | `DoorCommand` を適用して結果を `User` に伝える | [`IDoorReaction.cs`](../InteractionFlow.Samples.HelloDoor/ExternalPorts/ReactionPorts/IDoorReaction.cs)、[`ConsoleDoorReaction.cs`](../InteractionFlow.Samples.HelloDoor/Externals/Reactions/ConsoleDoorReaction.cs) |
+| `OperateDoor` | 操作から得たコマンドを反応につなぐ | [`OperateDoor.cs`](../InteractionFlow.Samples.HelloDoor/Interactions/OperateDoor.cs)、[`Interaction.cs`](../InteractionFlow.Core/Interactions/Interaction.cs)、[`DoorCommand.cs`](../InteractionFlow.Samples.HelloDoor/Entities/DoorCommand.cs) |
+| `IDoorOperation` | User の操作を `DoorCommand` に変換する | [`IDoorOperation.cs`](../InteractionFlow.Samples.HelloDoor/ExternalPorts/IDoorOperation.cs)、[`ConsoleDoorOperation.cs`](../InteractionFlow.Samples.HelloDoor/Externals/ConsoleDoorOperation.cs)、[`DoorRules.cs`](../InteractionFlow.Samples.HelloDoor/Entities/DoorRules.cs) |
+| `IDoorReaction` | `DoorCommand` を適用して結果を `User` に伝える | [`IDoorReaction.cs`](../InteractionFlow.Samples.HelloDoor/ExternalPorts/IDoorReaction.cs)、[`ConsoleDoorReaction.cs`](../InteractionFlow.Samples.HelloDoor/Externals/ConsoleDoorReaction.cs) |
 
 ステップ形式の実装手順とコード全体は、
-[Interaction Flow Architecture - Hello Door 🚪](../README.md#hello-door-) を参照してください。
+[Interaction Flow Architecture - Hello Door 🚪](../README.md#hello-door) を参照してください。
 
 # 実装の詳細 <a id="implementation-details"></a>
 
-ファイル・ディレクトリの標準永続化と失敗時の契約は [Standard FileSystem](./FILESYSTEM.md) を参照してください。
+ファイル・ディレクトリの標準永続化と失敗時の契約は [Standard FileSystem](./api/FILESYSTEM.md) を参照してください。
 
-Console の新しい標準実装の配置と入出力・キャンセルの契約は [Standard Console](./CONSOLE.md) を参照してください。
+Console の新しい標準実装の配置と入出力・キャンセルの契約は [Standard Console](./api/CONSOLE.md) を参照してください。
 既存サンプルを使った説明には、移行前の Console API が含まれます。
 
 各部の実装の詳細とアーキテクチャとの結び付きは、以下のドキュメントを参照してください。
@@ -221,8 +221,10 @@ Console の新しい標準実装の配置と入出力・キャンセルの契約
 Interaction Flow Architecture の意味すべてを、C# の型だけで保証することはできません。
 型・基底実装・Analyzer が支援する範囲と、設計・実装・レビューに委ねる範囲を区別します。
 
-> Analyzer は `interactionflow_enabled = True` の場合に有効になります。
-> このリポジトリでは `.editorconfig` により有効化し、診断モードを `Error` に設定しています。
+Analyzer による検査には、プロジェクトへの導入と `interactionflow_enabled = True` の設定が必要です。
+このリポジトリでは `.editorconfig` で有効化し、診断モードを `Error` に設定しています。
+対象の構文、重大度、診断の抑制は [Analyzer の設定](../InteractionFlow.Analyzers/README.md#analyzer-オプション) と
+[既知の制限](../InteractionFlow.Analyzers/README.md#既知の制限) を参照してください。
 
 ## レイヤー / ブロック間依存の原則
 
@@ -266,23 +268,23 @@ Standard の機能群は `ConsoleSystem`、`FileSystem`、`SerializationSystem` 
 
 ## Context 更新の原則 <a id="context-update-principle"></a>
 
-相互作用としての影響の適用（つまり、次の相互作用に影響する `IFlowContext` の更新）は、`Reaction` または `Operation` 内で実施し、User が観測できる反応と対応させることを理想とします。
-この理想的な制約は、このアーキテクチャの一番の目的である「ユーザー体験の質」とその設計のクリーンさを向上させます。
-
-具体的な更新パターンの設計と、その理想性の対応は以下の表の通りです。
+概念上の Context は各時点の User と System が共有する「現在」であり、その移り変わりが Context Loop を形作ります。
+`IFlowContext` は、そのうち System が扱う文脈を提供します。次の相互作用に影響する値の更新は、
+`Reaction` の提示や `Operation` が受け取る操作と対応させることを設計原則とします。
+以下の表は、System 側の更新と User が受け取れる情報の対応を示します。
+User が実際に提示を観測するかは、利用環境や行動にも依存します。
 
 | 設計 | 設計の理想性 | 理由 |
 | --- | --- | --- |
-| Reaction が IFlowContext を更新し、結果を User に伝える | 理想的 | User と System が共有するべき認識を能動的に一致させるため |
-| Reaction が IFlowContext を更新せずに、反応だけを User に伝える | 理想的 | User と System が共有するべき認識が変わらないため |
-| Operation が操作を受け取って、IFlowContext を更新する | ほとんどの場合理想的 | User が操作を自覚しているなら、System 側の認識だけ更新すれば、共有するべき認識が一致するため |
-| Operation が IFlowContext を更新せずに、受け取った操作を戻り値で返す | ほとんどの場合理想的 | 戻り値は、System 側が認識可能な、概念上の Context であると考えられるため |
-| それ以外の Function、および Interaction 等の Function 以外の要素が IFlowContext を更新する | 可能であれば避けるべき | User の操作も System 側のからの通知も介さずに System 側の認識を更新すれば、共有するべき認識が乖離するため |
+| Reaction が文脈値を更新し、結果を User に提示する | 理想的 | User が System 側の変更結果を把握できるため |
+| Reaction が文脈値を更新せず、反応だけを User に提示する | 理想的 | 既存の状態や処理結果を伝え、ユーザーがそれを把握できるため |
+| Operation が操作を受け取って、文脈値を更新する | ほとんどの場合理想的 | User が自覚している操作を System 側の状態にも反映できるため |
+| Operation が文脈値を更新せず、受け取った操作を戻り値で返す | ほとんどの場合理想的 | 戻り値を通じて System が操作を受け取り、後続の処理に利用できるため |
+| その他の Function や Interaction などで文脈値を更新する | 可能であれば避けるべき | 操作や提示との対応が見えにくく、System 側の変更を User が把握できない場合があるため |
 
-現在の所、これらの設計の理想性は、あくまでもアーキテクチャモデルを有効に活用するための原則であり、ライブラリが保証・制約するものではありません。
-これは、単なる妥協としてではなく、実装上やむをえない場合などを想定した自由度のためのプレイスホルダーです。
-実際の `IFlowContext` の更新設計が妥当であるかの判断は、上記の表を原則として、最終的にはライブラリ利用者の責務です。
-この原則は、将来の運用実績から妥当だと判断できた時点で、ライブラリの制約として実装される可能性があります。
+文脈値の更新箇所と提示内容の対応は、用途に応じて利用者が設計・レビューします。
+実装上の事情に応じて更新箇所を選べるよう、現行ライブラリではこれを設計原則として扱っています。
+将来は運用実績を踏まえ、妥当と判断した原則をライブラリの制約にできる可能性があります。
 
 ## 実行時の依存ノードツリーの保証
 
@@ -309,19 +311,19 @@ DI の登録一覧全体、動的なサービス取得、実行途中で追加�
 
 ## その他の保証と制約と責務
 
-ここまでの内容、およびその他の保証と制約をまとめると以下の通りです。
+型・基底実装の契約と、有効化した Analyzer の検査範囲をまとめます。
 
 | 制約 | ライブラリによる保証 |
 | --- | --- |
-| **レイヤー / ブロック間依存の原則** | Analyzer が、namespace 内のキーワードを基準として保証する |
+| **レイヤー / ブロック間依存の原則** | 有効な Analyzer が、認識できる参照の namespace を検査する |
 | **Context 更新の原則** | ライブラリでは保証しない |
-| **実行時の依存ノードツリーの保証** | Analyzer が、認識可能なコンストラクタ依存と `Dependency` 列挙の整合性を検査する |
+| **実行時の依存ノードツリーの保証** | 有効な Analyzer が、認識可能なコンストラクタ依存と `Dependency` 列挙の整合性を検査する |
 | SystemFlow が受け取る `IFlowContext` 実装型 | `ISystemFlowBuilder<TContext>` や `SystemFlowHandler<TContext>` が、ジェネリック型制約と API によって保証する |
 | `ReactionEnd`/`InteractionEnd` が `反応`/`相互作用` の結果を意味する | 各 `internal` コンストラクタと実行元の `protected` 関数が、生成元のみを保証する |
 | `Interaction` 派生クラスにおける例外とキャンセルの自動キャッチと Port への委譲 | `Interaction` 基底クラスが、基底実装によって保証する |
 | Reaction が User に観測されること | 原理上保証できない |
 
-この表において、保証されない（または保証の前提を満たさない）制約は、ライブラリ利用者がコーディングやレビューによって保証する（あるいは部分的に許容する）必要があります。
+利用者は、実際にどんな反応を提供するか、文脈値の更新とどう対応させるかを設計し、実装やレビューで確認します。
 
 
 ## 設計課題 <a id="design-issues"></a>

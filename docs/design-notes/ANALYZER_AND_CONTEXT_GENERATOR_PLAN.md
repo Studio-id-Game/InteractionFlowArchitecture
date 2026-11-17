@@ -7,7 +7,7 @@
 属性名と生成コードは構想を示すものです。
 
 関連: [現在の Analyzer](../../InteractionFlow.Analyzers/README.md)、
-[Context 値の現行契約](../CONTEXT_VALUES.md)、
+[Context 値の現行契約](../api/CONTEXT_VALUES.md)、
 [従来の検討記録](./CONTEXT_AND_REACTION_RESULTS.md)
 
 ## 基本方針

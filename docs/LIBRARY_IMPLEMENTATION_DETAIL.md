@@ -60,7 +60,11 @@ Program
 ### 実際のプログラム例
 
 以下は、実際に単純な依存関係を構築して SystemFlow を実行する例や、
-依存スコープに fallback 探索先を指定するコード例です。
+依存スコープに fallback 探索先を指定するコード断片です。
+`RunSystem` はクラス内に置き、`System`、`System.Threading.Tasks`、
+`InteractionFlow.Core.Entities.Contexts`、`InteractionFlow.Standard.Builders`、
+`InteractionFlow.Standard.ConsoleSystem.Builders` をインポートします。
+`IMyFunction*` とその実装、`MyInteraction*`、`IFlowContext` を受ける `MySystemFlow*` はアプリ側で定義します。
 
 <details>
 <summary> 実際に SystemFlow を組み立てて実行するコードの例を表示 </summary>
@@ -77,7 +81,7 @@ public static async Task RunSystem(IFlowContext context)
   sharedScopeBuilder.UseFunction<IMyFunctionA, MyFunctionA>() // Function の登録
       .UseFunction<IMyFunctionB, MyFunctionB>()
       .UseInteraction<MyInteractionA>() // Interaction の登録
-      .Apply(ConsoleBuilder.Profile); // 事前定義した依存解決プロファイルの登録
+      .Apply(ConsoleProfile.Default); // 事前定義した依存解決プロファイルの登録
 
   // ScopeHandler の構築
   using var sharedScopeHandler = sharedScopeBuilder.BuildScope();
@@ -92,7 +96,7 @@ public static async Task RunSystem(IFlowContext context)
   //    .BuildSystemFlow<MySystemFlowA>(sharedScopeHandler);
 
   // SystemFlowA の実行
-　var endA = await flowHandlerA.ExecuteAsync(context);
+  var endA = await flowHandlerA.ExecuteAsync(context);
 
   // 実行エラーの可視化
   if (endA.HasException) Console.WriteLine(endA.Exception!);
@@ -110,7 +114,7 @@ public static async Task RunSystem(IFlowContext context)
   using var localScopeHandler = localScopeBuilder.BuildScope(sharedScopeHandler);
 
   // SystemFlow 独自の、誰にも共有されない依存解決の登録
-  var flowBuilderB =  new SystemFlowBuilder<IFlowContext>();
+  var flowBuilderB = new SystemFlowBuilder<IFlowContext>();
   flowBuilderB
       .UseFunction<IMyFunctionC, MyFunctionC>()
       .UseInteraction<MyInteractionB>();
@@ -119,7 +123,7 @@ public static async Task RunSystem(IFlowContext context)
   using var flowHandlerB = flowBuilderB.BuildSystemFlow<MySystemFlowB>(localScopeHandler);
 
   // SystemFlowB の実行
-　var endB = await flowHandlerB.ExecuteAsync(context);
+  var endB = await flowHandlerB.ExecuteAsync(context);
 
   // 実行エラーの可視化
   if (endB.HasException) Console.WriteLine(endB.Exception!);
@@ -135,12 +139,12 @@ SystemFlow、Interaction、Function Port 実装は `IDependencyNode` として�
 各ノードの表示には `IDependencyNode.Name` を使用し、既定では実行時の型名を表示します。
 
 ```text
-DoorSystemFlow
-  └─ OperateDoor
-       ├─ ConsoleExceptionHandling
-       ├─ ConsoleCancellationHandling
-       ├─ ConsoleDoorOperation
-       └─ ConsoleDoorReaction
+- DoorSystemFlow
+  - OperateDoor
+    - ConsoleExceptionHandling
+    - ConsoleCancellationHandling
+    - ConsoleDoorOperation
+    - ConsoleDoorReaction
 ```
 
 `DependencyTreeView.GetDependencyTreeText` は、この Root から実体を再帰的に表示します。
@@ -150,14 +154,11 @@ DoorSystemFlow
 その枝の再帰だけを停止します。比較には値等価性ではなく参照同一性を使用します。
 別の枝から参照される共有ノードは循環とは扱わず、それぞれの枝で表示します。
 
-#### Samples.HelloDoor での実際の出力
+上のツリーは、HelloDoor の `Program` で `flow` を構築した後、次の行を追加した場合の出力例です。
 
-> - DoorSystemFlow
->   - OperateDoor
->     - ConsoleExceptionHandling
->     - ConsoleCancellationHandling
->     - ConsoleDoorOperation
->     - ConsoleDoorReaction
+```csharp
+Console.WriteLine(DependencyTreeView.GetDependencyTreeText(flow.Root));
+```
 
 #### 依存ノードツリーの目的
 
@@ -218,7 +219,7 @@ Analyzer は、認識できる依存ノード宣言と `Dependency` 列挙の整
 
 ### Result
 
-Result の契約、各拡張の使い分け、例外を Result 化する責務は [Result API](./RESULT.md) を基準とします。
+Result の契約、各拡張の使い分け、例外を Result 化する責務は [Result API](./api/RESULT.md) を基準とします。
 
 ソースコード: [`Result.cs`](../InteractionFlow.Core/ResultAPI/Entities/Result.cs)
 
@@ -489,19 +490,23 @@ using var root = new FlowContext().With(new MyText("parent"));
 using var child = new FlowContext(root).With(new MyText("child"));
 ```
 
-引数なしでは独自の CancellationObject を持つルートを作成し、親ありでは親と同じ CancellationObject を共有します。
-親の値は変更せず、子インスタンスに追加値を重ねます。
+引数なしでは独自の `CancellationObject` を持つルートを作成します。
+この例の `FlowContext(root)` は既定の `ContextInheritance.All` で、親の値探索とキャンセル制御を引き継ぎます。
+`FlowContext(parent, inheritance)` では `Values` と `Cancellation` を個別に指定できます。
+子への値追加は子の探索順に反映されます。
 
 探索順序は次のとおりです。
 
 1. 自分に追加した値を新しい順に探索する。
 2. 見つからなければ派生型の TryGetCore へ委譲する。
-3. 基本の TryGetCore は親があれば親を探索し、ルートなら Cancellation を提供する。
+3. 基底の `TryGetCore` は、`Values` が指定されていれば親の `TryGet` に委譲し、それ以外では自身の `Cancellation` を型探索の候補とする。
 
-追加値は派生型の独自値や親の同型値を上書きします。
-親で上書きされた値も親の TryGet 経由で引き継ぎます。
-CancellationObject 型の追加値も探索では優先されますが、Cancellation プロパティの共有先は変更しません。
-Entry の解決は従来と同じく再帰的で、不在なら次候補へ進み、それ以外の解決失敗は例外として伝播します。
+追加値のうち要求型に代入可能な最新の値が、派生型や親の値に優先します。
+`Values` のみを指定した子では、`TryGet<CancellationObject>` が親のキャンセル値を返す場合も、
+Interaction が使う `context.Cancellation` は子が独自に保持します。
+Entry は反復処理で最大 100 段まで展開します。不在なら次の候補へ進みます。
+さらに展開が必要な場合は参照の循環を診断し、`EntryResolutionLimitException` を保持する `ResultException` を送出します。
+探索順と上限診断の詳細は [文脈値の取得](./api/CONTEXT_VALUES.md) を参照してください。
 
 公開の TryGet / With / Dispose は非 virtual です。
 派生型は TryGetCore / DisposeCore を override し、共通の取得・破棄契約を維持します。
@@ -519,8 +524,9 @@ Dispose は先に破棄済みとして追加値と親への探索参照を解放
 破棄後は With と TryGet が ObjectDisposedException になります。
 Cancellation は破棄後も参照できます。派生型の独自プロパティへのアクセスは禁止しません。
 
-親と With で追加した値・Entry・Cancellation は破棄しません。
-値の所有権と派生型自身の資源の解放は、所有者が管理します。
+基底の `Dispose` の対象は Context 自身の管理状態です。
+親、`With` で追加した値や Entry、`Cancellation` は、それぞれの寿命を管理する所有者が扱います。
+派生型自身が所有する資源は `DisposeCore` で解放できます。
 変更・探索と Dispose の並行実行はサポートしません。
 
 ### `CancellationObject`
@@ -550,7 +556,7 @@ await task;
 Interaction は完了通知 Task を登録し、本体と OnCancellation の完了を通知してから Port の処理へ進みます。
 登録スコープは Port の処理後に解除します。SystemFlow はその Interaction の終了結果から次の相互作用を決めます。
 
-詳細な寿命・失敗・競合・移行の契約は [CancellationObject](./CANCELLATION.md) を参照してください。
+詳細な寿命・失敗・競合・移行の契約は [CancellationObject](./api/CANCELLATION.md) を参照してください。
 
 ## 機能の分離 (Functions) <a id="functions"></a>
 
@@ -917,7 +923,14 @@ Storage を用いた永続化では、**値の表現**、**値の所有**、**�
 
 #### Storage を用いた永続化の実装例
 
-この例では、`.Standard` ライブラリを利用した単純な Storage の実装例を提示し、ライブラリの責務境界がどのような形で現れるかを示します。
+以下は Standard を参照するアプリに組み込むコード断片です。
+`TextStorageKey` は `int Value` を持つキー、`TextStorageItem` は書き換え可能な `string Text` を持つクラスとして、
+アプリの `MyApp.Entities` に定義します。
+各ファイルの用途に応じて `System`、`System.IO`、`System.Threading.Tasks`、`MyApp.Entities`、
+`MyApp.ExternalPorts`、`InteractionFlow.Core.ExternalPorts`、`InteractionFlow.Core.Externals`、
+`InteractionFlow.Core.ResultAPI.Entities`、
+`InteractionFlow.Standard.FileSystem.Externals`、`InteractionFlow.Standard.SerializationSystem.Externals` をインポートします。
+複数値読み込みの例は、同名の Storage Port と実装を置き換え、利用側の `LoadAllAsync` をクラス内に追加します。
 
 <details> <summary> Port 定義の例 </summary>
 
@@ -925,7 +938,7 @@ Storage を用いた永続化では、**値の表現**、**値の所有**、**�
 namespace MyApp.ExternalPorts
 {
     // 省略エイリアス
-    using MyEntry = PersistentEntry<TextStorageKey, TextStorageItem>;
+    using MyEntry = InteractionFlow.Core.ExternalPorts.PersistentEntry<MyApp.Entities.TextStorageKey, MyApp.Entities.TextStorageItem>;
 
     public interface IPersistentTextStorage :
         IStoragePort<TextStorageKey, MyEntry>
@@ -953,7 +966,7 @@ namespace MyApp.ExternalPorts
 namespace MyApp.Externals
 {
     // 省略エイリアス
-    using MyEntry = PersistentEntry<TextStorageKey, TextStorageItem>;
+    using MyEntry = InteractionFlow.Core.ExternalPorts.PersistentEntry<MyApp.Entities.TextStorageKey, MyApp.Entities.TextStorageItem>;
 
     public sealed class PersistentTextStorage :
         Storage<TextStorageKey, MyEntry>,
@@ -1048,7 +1061,7 @@ namespace MyApp.Externals
 この実装によって、要素毎の読み書きは以下のような手順になります。
 
 ファイル保存の失敗時保証、Directory の拡張点、旧 API からの移行は
-[Standard FileSystem](./FILESYSTEM.md) を参照してください。
+[Standard FileSystem](./api/FILESYSTEM.md) を参照してください。
 
 1. `Storage` は、キーに対応する `Entry` を単純に保持します。
 2. 呼び出し側は、`Entry.Value` を操作します。この時、永続データは変更されません。
@@ -1136,7 +1149,7 @@ namespace MyApp.Interactions
 namespace MyApp.ExternalPorts
 {
     // 省略エイリアス
-    using MyEntry = PersistentEntry<TextStorageKey, TextStorageItem>;
+    using MyEntry = InteractionFlow.Core.ExternalPorts.PersistentEntry<MyApp.Entities.TextStorageKey, MyApp.Entities.TextStorageItem>;
 
     public interface IPersistentTextStorage :
         IStoragePort<TextStorageKey, MyEntry>
@@ -1160,7 +1173,7 @@ Storage 実体側では、キーに対応する Entry を解決し、
 namespace MyApp.Externals
 {
     // 省略エイリアス
-    using MyEntry = PersistentEntry<TextStorageKey, TextStorageItem>;
+    using MyEntry = InteractionFlow.Core.ExternalPorts.PersistentEntry<MyApp.Entities.TextStorageKey, MyApp.Entities.TextStorageItem>;
 
     public sealed class PersistentTextStorage :
         Storage<TextStorageKey, MyEntry>,
@@ -1179,27 +1192,20 @@ namespace MyApp.Externals
             TextStorageKey[] keys,
             ITextStorageItemArrayPersistencePort persistencePort)
         {
-            try
+            var entries = new MyEntry[keys.Length];
+
+            for (int i = 0; i < keys.Length; i++)
             {
-                var entries = new MyEntry[keys.Length];
-
-                for (int i = 0; i < keys.Length; i++)
+                var resolved = GetOrCreate(keys[i]);
+                if (!resolved.HasValue(out var entry))
                 {
-                    var resolved = GetOrCreate(keys[i]);
-                    if (!resolved.HasValue(out var entry))
-                    {
-                        return resolved.Error!;
-                    }
-
-                    entries[i] = entry;
+                    return resolved.Error!;
                 }
 
-                return await entries.LoadAll(persistencePort);
+                entries[i] = entry;
             }
-            catch (Exception e)
-            {
-                return e;
-            }
+
+            return await entries.LoadAll(persistencePort);
         }
     }
 }
@@ -1224,6 +1230,9 @@ public static async Task<Result<TextStorageItem?[]>> LoadAllAsync(
 
 `IPersistentTextStorage.LoadAll` の実装は、各キーに対応する Entry を `GetOrCreate` で解決し、
 `PersistentEntry[].LoadAll` へ委譲します。
+`GetOrCreate` または `LoadAll` が返した失敗 `Result` は呼び出し側へ返します。
+送出された例外は伝播し、キャンセルは非同期結果のキャンセルとして伝わります。
+[Result と例外の境界](./api/RESULT.md#result-と例外の境界) を参照してください。
 これにより、キーとキャッシュ済み Entry の対応付けを Storage 実装内に保ち、
 利用側には用途固有の Storage Port だけを公開できます。
 汎用契約である `IStoragePort` 自体には、複数値永続化の責務を追加しません。
@@ -1236,6 +1245,7 @@ public static async Task<Result<TextStorageItem?[]>> LoadAllAsync(
 
 委譲先の `PersistentEntry[].LoadAll` は、各 Entry の `PersistenceId` と現在値を
 入力順の配列として Persistence へ渡し、読み込み結果を同じ位置の Entry へ対応させます。
+現在値は、要素に `null` を含み得る配列を成功値にした `Result<TValue?[]>` として `Load` の `oldValue` に渡します。
 
 - 読み込み結果が非 `null` の要素は、対応する Entry の現在値を更新する
 - 読み込み結果が `null` の要素は、対応する Entry の現在値を維持する
@@ -1288,7 +1298,7 @@ Context
   ↓
 SystemFlow ── 1つ以上の Interaction ── 1つ以上の Function Port ── Function External
   │               │
-  │               └─ 相互作用の段階を一つ進める（最後に必ず Reaction を実行して終了）
+  │               └─ 相互作用の段階を一つ進め、Reaction に由来する終了結果を返す
   └─ 相互作用の順序・分岐・反復を構成する
   ↓
 next Context
@@ -1312,10 +1322,16 @@ System 内部の目的を一段進める実行単位です。複数の Function 
 派生 Interaction は、中心処理として次を実装します。
 
 ```csharp
-protected abstract Task<ReactionEnd> ExecuteCoreAsync(IFlowContext context);
+protected abstract ValueTask<ReactionEnd> ExecuteCoreAsync(IFlowContext context);
 ```
 
-例えば入力を受け、対応する反応を返す Interaction は、次のように Port の組み合わせとして表せます。
+公開の `Interaction.ExecuteAsync` は `Task<InteractionEnd>` を返し、派生型が実装できる後始末フック
+`OnCancellation` は `Task` を返します。
+
+次の Echo はクラス定義の断片です。`System`、`System.Threading.Tasks`、`InteractionFlow.Core.Entities.Contexts`、
+`InteractionFlow.Core.ExternalPorts`、`InteractionFlow.Core.Interactions`、`MyApp.ExternalPorts` をインポートします。
+アプリ側では `ITextOperation : IOperationPort` に `ValueTask<string> ReadAsync(IFlowContext context)`、
+`ITextReaction : IReactionPort` に `ValueTask<ReactionEnd> ReactAsync(IFlowContext context, string text)` を定義します。
 
 ```csharp
 namespace MyApp.Interactions
@@ -1327,10 +1343,7 @@ namespace MyApp.Interactions
         ICancellationPort cancellationPort)
         : Interaction(exceptionPort, cancellationPort, operation, reaction)
     {
-        // ExecuteCoreAsync の中で throw した例外は、親の Interaction class が
-        // exceptionPort / cancellationPort を利用してハンドリングしてくれる。
-        // Interaction.CancellationPort 等のプロパティを利用して自分で解決することも可能。
-        protected override async Task<ReactionEnd> ExecuteCoreAsync(IFlowContext context)
+        protected override async ValueTask<ReactionEnd> ExecuteCoreAsync(IFlowContext context)
         {
             context.Cancellation.GetToken().ThrowIfCancellationRequested();
             var text = await operation.ReadAsync(context);
@@ -1347,31 +1360,22 @@ namespace MyApp.Interactions
 
 より一般には、Interaction は、一つ以上の Reaction / Operation / Storage / Silent External を含む「相互作用の段階」を実装することが出来ます。
 User からの入力を必要としない Interaction では Operation を含まない構成も可能です。
-ただし、終了状態である `InteractionEnd` は Reaction 系 API からのみ取得できる `ReactionEnd` を必要とします。
-これは、Interaction を Reaction で終了してユーザー体験として閉じるために、ライブラリ利用者が守る必要がある制約を型として表現したものです。
-ただし、ライブラリ側では、Reaction 系 API が返す `ReactionEnd` が「System が実際に反応を実行したこと」を保証しないため、ライブラリ利用者がこのことを保証する責務を持ちます。
+Interaction を反応で締めくくる設計を型で表すため、`InteractionEnd` の生成には Reaction 系 API が提供する `ReactionEnd` が必要です。
+必要な反応を実際に行う責務は Reaction の実装にあります。
 
 Interaction の実装粒度は、「相互作用の意味」として独立した単位であることが目安になりますが、最終的な裁定はライブラリ利用者に委ねられます。
 
-`Interaction` 基底クラスは、以下の内容を基本動作として実装しています。
+#### 基底クラスの実行と後始末
 
-- `ExecuteCoreAsync` 実行前のキャンセル確認
-- 本体と `OnCancellation` の完了を表す通知 Task をキャンセル待機一覧へ登録
-- 本体 Task のキャンセル例外に対して `OnCancellation` を待ち、完了通知を確定してから `Interaction.CancellationPort` へ委譲
-- `ExecuteCoreAsync` 内でスローされたその他の例外の `Interaction.ExceptionPort` への委譲
-- `ReactionEnd` からの `InteractionEnd` 作成
+基底の `ExecuteAsync` は開始前にキャンセルを確認し、送出された通常例外とキャンセル例外をそれぞれの Port に委譲します。
+本体または Port から受け取った `ReactionEnd` は `InteractionEnd` に変換します。Port の処理が例外で終わった場合は、呼び出し元へ伝播します。
+派生型はその委譲を利用でき、用途に応じて本体から対応する Port を呼ぶこともできます。
 
-これにより、Interaction 前のキャンセル確認、例外への反応の委譲、Reaction に由来する終了結果の生成を行います。
-ただし、ExceptionPort / CancellationPort 自身が例外を送出する場合は、呼び出し側で捕捉されない限り、そのまま未処理例外として上位へ伝播し、`InteractionEnd` も作成されません。
-
-結果として、派生 Interaction は、例外・キャンセルの反応を直接実装せず、固有の Function の組み合わせへ集中できます。
-
-`OnCancellation` の実行は `ExecuteAsync` の一つの経路で管理します。
-同じ本体 Task を別の補助 Task が監視する構成ではなく、TaskCompletionSource の Task で
-「本体とキャンセル後始末が完了したこと」を待機側へ知らせます。
+`ExecuteAsync` は、本体を呼ぶ前に `TaskCompletionSource` の通知 Task を登録します。
+本体が返した `ValueTask` の消費中にキャンセル例外が発生した場合、標準の `CancellationHandling` を使う経路は次の順になります。
 
 ```text
-本体 Task のキャンセル例外
+本体が返した ValueTask の消費中のキャンセル例外
   → OnCancellation を待つ
   → 完了通知を確定する（後始末の失敗は通知 Task に保持）
   → CancellationPort の前処理
@@ -1379,25 +1383,13 @@ Interaction の実装粒度は、「相互作用の意味」として独立し�
   → キャンセル後の反応
 ```
 
-完了通知を確定してから Port へ進むため、WaitForTasksAndResetCancellationAsync が自分自身の未完了通知を待つことを避けます。
-登録スコープは Port の処理まで保持し、正常・失敗を問わず最後に解除します。
-Port が待機・集約を完了できず後始末の失敗を保持しない場合は、元のキャンセルと Port の失敗も含めて伝播します。
-待機結果へ失敗を渡した後の Port による回復・変換は尊重します。
-既に結果・例外へ含まれている失敗は重複集約しません。
+通知を確定してから Port へ進むため、Port はこの Interaction の完了通知を待って停止することなく、後始末の失敗を収集できます。
+登録は Port の処理が終わるまで保持します。本体の通常例外では通知 Task を成功として確定し、
+例外は `ExceptionPort` に委譲することで、後のキャンセル待機での重複報告を避けます。
+この順序により、旧実装で並行し得た `OnCancellation` と Port の前処理が直列になります。
 
-本体の通常例外では完了通知を成功にし、元の例外は ExceptionPort にだけ委譲します。
-これにより、後のキャンセル待機で本体の例外を重複報告しません。
-
-開始前キャンセルと、ExecuteCoreAsync が Task を返す前に同期的に投げたキャンセル例外では、
-既存動作どおり OnCancellation を呼びません。ReactionEnd として返されたキャンセルも例外経路とは区別します。
-OnCancellation が失敗した場合（その Task のキャンセル完了も含む）は通知 Task を faulted とし、
-元の本体キャンセルは引き続き CancellationPort へ渡します。
-
-従来は OnCancellation と CancellationPort の前処理が並行し得ましたが、現在は上記の順序を明示しています。
-OnCancellation 内から同じ CancellationObject の WaitForTasksAndResetCancellationAsync を待つと、
-自身の完了通知を待つ循環になるため、このフックでは後始末だけを行います。
-Interaction 同士の共有 Context による直接ネストの循環待機を解消する変更ではありません。
-
+`OnCancellation` の中では通知が未確定なので、同じ `CancellationObject` の待機・リセットを待つと循環が生じます。
+フックが呼ばれる条件、独自 Port の責務、後始末の失敗を集約する条件は [キャンセルの契約](./api/CANCELLATION.md#interaction-との連携) を参照してください。
 
 <details>
 <summary>💡 Tips: Interaction の合成と循環待機について</summary>
@@ -1425,7 +1417,8 @@ Task<InteractionEnd> ExecuteAsync(TContext context);
 
 SystemFlow は、Interaction を一つの段階として実行するだけでなく、複数の相互作用を合成し、体験の流れを構築します。
 
-`SystemFlow<TContext>` 基底クラスは、派生型の `ExecuteCoreAsync` が返した終了結果をそのまま返します。
+`SystemFlow<TContext>` 基底クラスでは、派生型も `Task<InteractionEnd>` を返す `ExecuteCoreAsync` を実装します。
+基底クラスは、派生型が返した終了結果をそのまま返します。
 終了結果に Context は保持しません。
 
 
@@ -1452,10 +1445,9 @@ protected override async Task<InteractionEnd> ExecuteCoreAsync(IFlowContext cont
 
 ### Context の所有権
 
-`SystemFlow.ExecuteAsync` と `Interaction.ExecuteAsync` は、渡された `IFlowContext` インスタンスの文脈値を
-破棄しません。
-文脈値を破棄する責務は、その `IFlowContext` を作成した呼び出し側が保持します。
-これにより、作成した `IFlowContext` インスタンスは、必要に応じて次の SystemFlow などへ再利用することができます。
+`SystemFlow.ExecuteAsync` と `Interaction.ExecuteAsync` は、渡された `IFlowContext` を実行中に借用します。
+Context の所有者は、その Context を使う処理が完了するまで保持し、必要に応じて次のフローへ渡します。
+Context と文脈値の所有者は異なる場合があります。たとえば DI スコープが提供する値は、そのスコープが寿命を管理します。
 `InteractionEnd` は Context の参照を保持しません。
 
 ---

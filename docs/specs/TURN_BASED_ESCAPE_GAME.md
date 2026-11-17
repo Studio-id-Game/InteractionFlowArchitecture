@@ -1,7 +1,8 @@
 # 一部屋のターン制脱出ゲーム — 仕様書案
 
 状態: 初版実装済みの仕様書案。ゲーム内容・配置・キー・演出時間は本書の提案を初版に採用しています。
-設計判断と検証結果は [サンプルREADME](../../InteractionFlow.Samples.EscapeGame/README.md) を参照してください。
+現行の設計と検証は [サンプル README](../../InteractionFlow.Samples.EscapeGame/README.md) と
+[名前空間と配置](../design-notes/ESCAPE_GAME_NAMESPACE_LAYOUT.md) を参照してください。
 
 ## 1. 目的と設計の前提
 

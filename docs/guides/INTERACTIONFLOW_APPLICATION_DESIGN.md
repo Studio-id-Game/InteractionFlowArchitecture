@@ -81,8 +81,10 @@ With<object>など元の宣言型以外での登録と、後から変化するEn
 Counterは3つの固定アクセス契約と全Entry派生値を拒否しますが、これは専用Context固有の方針です。
 全ContextにEntry禁止を広げず、通常のFlowContextの子へ親の制約を伝播させません。
 
-親ありContextは親のCancellationを共有します。独立したキャンセルが必要なら、
-共有アクセスだけを受け渡す別ルートを明示的に構成します。何を共有し、何を継承しないかを文書化します。
+`FlowContext(parent)` は既定で親の値探索とキャンセル制御を引き継ぎます。
+独立したキャンセル制御で親の値を探索するには `ContextInheritance.Values` を指定します。
+特定の共有アクセスだけを渡したい場合は、そのアクセスを受け取る別ルートを構成できます。
+[Context の継承と寿命](../api/CONTEXT_VALUES.md#親から引き継ぐ範囲) を参照し、探索範囲・キャンセル制御・値の所有者を記述します。
 Withの戻り値はFlowContextなので、専用型の変数宣言と追加値の登録は分けます。
 
 ## 2. 状態に基づいてSystemFlowを設計する
@@ -223,4 +225,4 @@ Counterでは型付きInteractionと追加値検証フックが必要になり�
 - Portを差し替えて、描画環境なしで進行・失敗・終了・状態の整合性を検証できるか。
 - 機能境界に必要な抽象と、役割のない転送・重複が区別できているか。
 
-個別契約: [Context](../CONTEXT_VALUES.md)、[終了結果](../REACTION_RESULTS.md)、[キャンセル](../CANCELLATION.md)。
+個別契約: [Context](../api/CONTEXT_VALUES.md)、[終了結果](../api/REACTION_RESULTS.md)、[キャンセル](../api/CANCELLATION.md)。

@@ -15,7 +15,7 @@ dotnet add package InteractionFlow.Standard --version 0.5.0
 dotnet add package InteractionFlow.Analyzers --version 0.5.0
 ```
 
-プロジェクトファイルでは、Analyzer を実行時の依存関係に含めないよう
+プロジェクトファイルでは、Analyzer の依存を参照元のプロジェクトに伝播させないため、
 `PrivateAssets="all"` を指定することを推奨します。
 
 ```xml
@@ -43,7 +43,7 @@ dotnet add package InteractionFlow.Core --version 0.5.0
 - `InteractionFlow.Standard`
   - Core API を現実のユースケースで扱いやすくする標準パッケージです。
   - System Flow Builder、Console、ファイルシステム、Serialization などの API と実装を提供します。
-  - ファイルシステムの契約と移行方法は [Standard FileSystem](https://github.com/Studio-id-Game/InteractionFlowArchitecture/blob/main/docs/FILESYSTEM.md) を参照してください。
+  - ファイルシステムの契約と移行方法は [Standard FileSystem](https://github.com/Studio-id-Game/InteractionFlowArchitecture/blob/main/docs/api/FILESYSTEM.md) を参照してください。
 - `InteractionFlow.Analyzers`
   - namespace に基づくレイヤー間依存と、依存ノードの宣言規則を検査する Roslyn Analyzer です。
 
@@ -110,7 +110,7 @@ Operation と Reaction を Console 実装へ接続し、Interaction を System F
 - [Parrot](https://github.com/Studio-id-Game/InteractionFlowArchitecture/tree/main/InteractionFlow.Samples.Parrot): 複数の Interaction と SystemFlow の選択・合成
 - [Notepad.Core](https://github.com/Studio-id-Game/InteractionFlowArchitecture/tree/main/InteractionFlow.Samples.Notepad.Core): ユーザー体験と実行環境の分離
 - [Notepad](https://github.com/Studio-id-Game/InteractionFlowArchitecture/tree/main/InteractionFlow.Samples.Notepad): Console とファイル保存への接続
-- [Notepad.Secure](https://github.com/Studio-id-Game/InteractionFlowArchitecture/tree/main/InteractionFlow.Samples.Notepad.Secure): Port 実装と Interaction の差し替え
+- [Notepad.Secure](https://github.com/Studio-id-Game/InteractionFlowArchitecture/tree/main/InteractionFlow.Samples.Notepad.Secure): 通常版と Interaction を共有し、ログイン Operation と保存関連の実装を差し替える例
 
 ## ドキュメント
 

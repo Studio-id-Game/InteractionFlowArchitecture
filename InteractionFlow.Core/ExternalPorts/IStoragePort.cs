@@ -31,6 +31,10 @@ namespace InteractionFlow.Core.ExternalPorts
         /// 削除に成功した場合は成功結果。
         /// 削除できない値がある場合は、各失敗を <see cref="System.AggregateException"/> に集約した失敗結果。
         /// </returns>
+        /// <remarks>
+        /// 削除可否の事前検査で失敗した場合は、すべての登録を維持します。
+        /// 検査を通過した後はすべての破棄可能な値の破棄を試み、登録を解除してから破棄例外を集約して送出します。
+        /// </remarks>
         /// <exception cref="System.AggregateException">保持値の破棄中に 1 つ以上の例外が発生した場合。</exception>
         Result ClearAndDispose();
 
@@ -41,6 +45,7 @@ namespace InteractionFlow.Core.ExternalPorts
         /// 削除に成功した場合は成功結果。
         /// 削除できない値がある場合は、各失敗を <see cref="System.AggregateException"/> に集約した失敗結果。
         /// </returns>
+        /// <remarks>削除可否の事前検査で失敗した場合は、すべての登録を維持します。</remarks>
         Result ClearWithoutDispose();
     }
 
@@ -69,6 +74,7 @@ namespace InteractionFlow.Core.ExternalPorts
         /// </summary>
         /// <param name="key">削除する値のキー。</param>
         /// <returns>削除に成功した場合は成功結果、キーが存在しない場合や削除できない場合は失敗結果。</returns>
+        /// <remarks>登録を解除してから値を破棄します。破棄が例外を送出した場合も、登録は解除済みです。</remarks>
         Result RemoveAndDispose(TKey key);
 
         /// <summary>

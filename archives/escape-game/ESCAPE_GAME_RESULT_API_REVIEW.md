@@ -2,7 +2,7 @@
 
 > **完了済みの設計記録**
 > Result API の移行は 2026年11月17日に完了しました。本文は検討当時の記録です。
-> 現行の契約は [Result API](../../docs/RESULT.md)、経緯は [移行記録](../../docs/RESULT_API_MIGRATION.md) を参照してください。
+> 現行の契約は [Result API](../../docs/api/RESULT.md)、経緯は [移行記録](../../docs/design-notes/RESULT_API_MIGRATION.md) を参照してください。
 
 確認日: 2026-11-11。対象は現在の作業ツリーのEscapeGameと既存テスト。
 当初の調査・提案と、その後の実装結果を記録する。
@@ -36,7 +36,10 @@ Open/Beginの失敗Resultが後続を止め、元のResultExceptionを終了処�
 元のReactionEndを返し、入力を読まず、送出例外・Taskキャンセルの処理へ入らないことを確認する。
 既存の停止後確保テストと検証補助のテストは新契約に更新した。
 
-## SystemFlowの最終判断
+## 初回調査での SystemFlow の判断
+
+調査結果を記録した `02a70f8` 時点では、この節の試行案を見送りました。
+2026-11-17 の `b110ada` で採用した構成は [サンプル適用記録](../../docs/design-notes/RESULT_TYPED_ERRORS_SAMPLES_REVIEW.md) を参照してください。
 
 SystemFlowのResultチェーン化も撤回した。今回の具体案では、正常停止・再開待機・後始末・
 実行の所有・描画スレッドの制約を扱う変換と補助処理が増え、利点が十分に得られなかったためである。
@@ -77,7 +80,9 @@ Windowの送出例外は停止処理より前にResult化されるため、複�
 例外Portが再送出する構成で、Open・フレーム・Beginの各例外とCloseの追加例外の組み合わせを6ケース検証した。
 さらにBeginの返却失敗とEndSessionの送出例外が、ウィンドウ閉鎖まで保持されるケースを追加した。
 
-## Interactionの最終判断
+## 初回調査での Interaction の判断
+
+`02a70f8` 時点の試行結果です。2026-11-17 の再検討でも、PlayTurn と HandleResult の直接返却を採用しています。
 
 PlayTurn / HandleResultのResultチェーン化は撤回した。
 終了トークンの保持、成功Resultである正常停止の別判定、Resultとの相互変換が必要になり、
@@ -125,7 +130,7 @@ GameplayReaction内部の検証結果のResult化に加えて、SystemFlowでも
 Resultチェーンを採用する。InteractionではPlayTurnとHandleResultの段階接続にも適用する。
 反復・停止・合流の構造を残し、その内側の段階を連結する。
 
-判断基準は[Result API](../../docs/RESULT.md)と[Reactionとフローの結果](../../docs/REACTION_RESULTS.md)。
+判断基準は[Result API](../../docs/api/RESULT.md)と[Reactionとフローの結果](../../docs/api/REACTION_RESULTS.md)。
 `ReactionEnd` / `InteractionEnd`はResultを保持するが、Resultから自由に生成できる同義の型ではない。
 単純な中断判定には`HasException`を使うという既存方針にも従って評価した。
 

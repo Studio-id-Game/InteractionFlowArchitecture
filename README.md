@@ -60,16 +60,25 @@
 
 `Core`、`Standard`、`Samples` の詳細な責務と更新方針は [.Core/.Standard/.Samples それぞれの役割](./docs/RoleOfMainProjects.md) を参照してください。
 
-**もっとも標準的なインストール:**
+## 基本導入
+
+公開版から始める場合は、標準実装を含む [Standard](#standard) をインストールします。
+Core だけを使う構成と、Analyzer を追加する手順も各パッケージの節にあります。
+
+このチェックアウトと同じ版のパッケージを使うプロジェクト設定例です。
+各パッケージの公開状況は NuGet Gallery で確認できます。
+[Standard](https://www.nuget.org/packages/InteractionFlow.Standard) · [Core](https://www.nuget.org/packages/InteractionFlow.Core) · [Analyzer](https://www.nuget.org/packages/InteractionFlow.Analyzers)
+
 ```xml
 <ItemGroup>
   <PackageReference Include="InteractionFlow.Standard" Version="0.5.0" />
   <PackageReference Include="InteractionFlow.Analyzers" Version="0.5.0" PrivateAssets="all" />
 </ItemGroup>
 ```
-**アナライザーの有効化:**
+
+Analyzer を有効にするには、対象の C# ファイルに適用される `.editorconfig` に次の設定を追加します。
+
 ```ini
-# .editorconfig
 [*.cs]
 interactionflow_enabled = True
 ```
@@ -82,30 +91,28 @@ interactionflow_enabled = True
   dotnet add package InteractionFlow.Core
   ```
 
-Result API の契約と例外の扱いは [Result API](./docs/RESULT.md) を参照してください。
-切り替えの経緯と検証結果は [新 Result API への移行記録](./docs/RESULT_API_MIGRATION.md) にあります。
-キャンセル要求・登録 Task の待機とリセットは [CancellationObject](./docs/CANCELLATION.md) を参照してください。
-期限到達時のキャンセル通知と処理結果の集約は [CancellationScheduler](./docs/CANCELLATION_SCHEDULER.md) を参照してください。
-文脈値の必須・任意の取得については [文脈値の取得](./docs/CONTEXT_VALUES.md) を参照してください。
-ReactionEnd・InteractionEnd と Result の関係は [Reaction とフローの結果](./docs/REACTION_RESULTS.md) を参照してください。
-専用の Context 型を要求する相互作用には `Interaction<TContext>` を使用できます。
-従来の `Interaction` は、任意の `IFlowContext` を受け取る基底として引き続き利用できます。
-Context 型ごとの追加値の制約は、[Context の値取得と拡張](./docs/CONTEXT_VALUES.md) を参照してください。
-`FlowContext(parent, ContextInheritance)`で、親の値探索とCancellation共有を別々に指定できます。
-例えば`ContextInheritance.Cancellation`は、親の値を探索せずキャンセル制御だけを共有します。
+Core に含まれる主な概念と契約は以下の通りです。
+
+- Context と、System 側で扱う文脈値
+- Interaction と System Flow の実行・組み立て
+- Operation、Reaction、Storage、Silent External の Port
+- 処理の成功・失敗を表す Result と、反応・フローの終了結果
+- キャンセルの通知と実行の寿命管理
+
+各 API の契約と使い方は [API リファレンス](./docs/api/README.md) を参照してください。
 
 ## Standard
 
-形式変換の文字コードと Stream の契約は [Standard SerializationSystem](./docs/SERIALIZATION.md) を参照してください。
 - `InteractionFlow.Standard` は、Core に現実のユースケースで扱いやすい機能を加えた標準パッケージです。
-- ファイル・ディレクトリの永続化は [Standard FileSystem](./docs/FILESYSTEM.md) を参照してください。
-- 新しい Console API の構成と契約は [Standard Console](./docs/CONSOLE.md) を参照してください。Parrot と Notepad は新 API に移行済みです。
 - Target Framework: `netstandard2.1` 以上
 - Installation:
   ```bash
   dotnet add package InteractionFlow.Standard
   ```
-**通常はこのパッケージをインストールするのが最短です。**
+
+ファイル・ディレクトリへの永続化は [FileSystem](./docs/api/FILESYSTEM.md)、形式変換の文字コードと Stream の契約は
+[SerializationSystem](./docs/api/SERIALIZATION.md) を参照してください。
+Parrot と Notepad は [現行の Console API](./docs/api/CONSOLE.md) の利用例です。
 
 ## Analyzer
 - `InteractionFlow.Analyzers` は、Interaction Flow Architecture のルールを検査する Roslyn Analyzer です。
@@ -114,21 +121,17 @@ Context 型ごとの追加値の制約は、[Context の値取得と拡張](./do
   ```bash
   dotnet add package InteractionFlow.Analyzers
   ```
-- アナライザーの有効化
-  ```ini
-  # .editorconfig
-  [*.cs]
-  interactionflow_enabled = True
-  ```
+- 有効化には [基本導入の `.editorconfig` 設定](#基本導入) を使います。
 
 **より強力なアーキテクチャ支援を受けるために導入を推奨します。**<br>
-（ビルドに含まれないように、プロジェクトファイルから `PrivateAssets="all"` を付ける事を推奨）
+（参照元のプロジェクトに Analyzer の依存を伝播させないため、`PrivateAssets="all"` の指定を推奨）
 
 
 ## Samples
 
-開発・テスト・サンプル実行には、`global.json` で指定する .NET 10 SDK と Visual Studio 2026 以降を使用します。
-コマンドラインからの開発では Visual Studio は不要です。
+CLI でのビルド・テスト・サンプル実行には、[`global.json`](./global.json) の条件を満たす .NET 10 SDK を使用します。
+Visual Studio でソリューションを開く場合は、Visual Studio 2026 以降のうち、指定 SDK に対応するバージョンを使用します。
+[.NET SDK と Visual Studio の対応表](https://learn.microsoft.com/dotnet/core/porting/versioning-sdk-msbuild-vs)
 
 - `InteractionFlow.Samples.*` は、Architecture の使い方を具体例として確認するためのプロジェクト群です。
 - 個別サンプルの目的と読み方は [サンプル解説](#examples) にまとめています。
@@ -183,7 +186,7 @@ Interaction Flow Architecture は、単なるコードの整理規則ではあ�
 
 Interaction Flow Architecture では、
 ユーザーとシステムの相互作用を `Interaction`、
-相互作用の状態を表す文脈を `Context` として捉えます。
+両者がその時点で共有する状況や、その状況が次のやり取りに持つ意味を `Context` として捉えます。
 そして、相互作用が文脈を更新し、新しい文脈が次の相互作用に影響する過程の繰り返し、すなわち `Context Loop` としてシステムを表現します。
 
 ```text
@@ -197,9 +200,9 @@ Context -> Interaction -> next Context -> next Interaction -> ...
 | <div style="width: 110px;">名称</div> | 対象 |
 | --- | --- |
 | `User` |  System と相互作用する主体。人間だけでなく、ロボット、AI エージェント、動物など、様々な主体を含む。 |
-| `Context` | 現在の相互作用に関する状態や状況に、次の相互作用に影響を与える文脈的な意味を持たせた情報。 |
+| `Context` | ある時点で `User` と `System` が共有する「現在」。次の相互作用に文脈を与える。 |
 | `System` | `User` と相互作用する開発対象。`Context` を介して `User` の行為に反応し、動作する。 |
-| `Context Loop` | `System` と `User` の間にある、 `Context` を介した繰り返しの反応プロセス。 |
+| `Context Loop` | Interaction によって `Context` が移り変わり続ける過程。`User` と `System` の関係の歴史を表す。 |
 | `System Flow` | `Context Loop` の一環として、一つ以上の相互作用を通じて `System` が `User` との関係を構築するための単位。|
 | `Interaction` | `Context Loop` の一環として、`System` が内部の目的を達成するための相互作用の単位。|
 
@@ -239,29 +242,20 @@ Context -> Interaction -> next Context -> next Interaction -> ...
 # ドアの Context Loop
 
 1. Operation : User がドア（System）を操作する（Open / Close）
-2. Reaction : その操作と、ドアの開閉状態（Context）を参照して…
+2. Reaction : その操作と、ドアの開閉状態を参照して…
      case A : ドアが Close で入力が Open なら、ドアを開ける
      case B : ドアが Open で入力が Open なら、ドアはすでに開いている
      case C : ドアが Open で入力が Close なら、ドアを閉める
      case D : ドアが Close で入力が Close なら、ドアはすでに閉まっている
-3. ドアの開閉状態（Context）を引き継いだまま、(1.)に戻る
+3. ドアの開閉状態を引き継いだまま、(1.)に戻る
 ```
 
-このドアの Context Loop は、 1つの Operation と 1つの Reaction を組み合わせた、1つの Interaction が繰り返されるループとして記述されています。
+最初の `Open` でドアが開くと、次の `Open` では「すでに開いている」という反応が返ります。
+システムは開閉状態を引き継ぎ、ユーザーは応答を手がかりに、次にどんな操作をするか判断できます。
+こうして、ある Interaction で更新された Context が次の Interaction に影響します。
 
-この Interaction の結果は、同じ `Open` という操作（Operation）でも、ドアの開閉状態（Context）が「Close」なら開けられ、「Open」ならすでに開いているという反応（Reaction）になります。そして、ここで更新されたドアの開閉状態（Context）は、次の Interaction を変化させます。
-
-このように、
-
-1. Interaction が、
-2. ユーザーとのやり取りを通じて Context を更新し、
-3. 次の Interaction を変化させる。
-
-というループが、Context Loop の基本となります。
-
-また、System Flow は、複数の Interaction をまとめることで、System における1つのユーザー体験として Context Loop を表現します。ドアの Context Loop の例は、1つの Interaction で構成される最小の System Flow であるとも言えます。
-
-[はじめに](#getting-started) では、このモデルを実際のコードとして実装する手順を、ステップに分けて解説しています。
+この例では Operation と Reaction を一つずつ組み合わせた Interaction を、System Flow が繰り返します。
+実際の組み立て方は [Hello Door](#hello-door) で確認できます。
 
 ## User から見た Context Loop & System Flow
 
@@ -319,18 +313,9 @@ User は、ドアの Context Loop を次のように体験します。
 
 # はじめに <a id="getting-started"></a>
 
-## インストール
+<a id="hello-door-"></a>
 
-NuGet から利用する場合は、標準実装を含む `InteractionFlow.Standard` から始めます。
-
-```bash
-dotnet add package InteractionFlow.Standard
-```
-
-Analyzer の追加、`.editorconfig` の設定、各パッケージの役割は、
-[パッケージとインストール](#packages) を参照してください。
-
-## Hello Door 🚪
+## Hello Door 🚪 <a id="hello-door"></a>
 
 Hello Door は、最初の Context Loop を理解するための最小例です。単なる Hello World ではなく、User が System へ入る最小の入口 (Entrance) として扱います。
 
@@ -342,28 +327,42 @@ Interaction:
   Operate the Door
 
 Operation:
-  User inputs "Open" or "Close"
+  User inputs "Open"
 
 Reaction:
-  "The door opens."
+  "The door opened."
 
 Updated Context:
   Door is open
 ```
 
 このサンプルでは、Operation と Reaction を Console 外部依存として実装し、`Program` クラスから SystemFlow を実行します。
-実装は `InteractionFlow.Samples.HelloDoor` にあり、README のコードはファイル単位で同じ責務に対応しています。
+以下に [HelloDoor のソース](./InteractionFlow.Samples.HelloDoor) をファイルごとに掲載します。
+実行も組み立ても、リポジトリのルートで [開発要件](#samples) を満たす .NET SDK を使って行います。
 
-実行する場合は、次のコマンドを使います。
+### 既存サンプルを実行する
 
 ```bash
-dotnet build InteractionFlow.slnx
 dotnet run --project InteractionFlow.Samples.HelloDoor
 ```
 
+### 掲載コードから組み立てる
+
+Standard へのプロジェクト参照を追加すると、チェックアウト中の Standard と Core を使えます。
+
+```bash
+dotnet new console --framework net10.0 --output HelloDoorTutorial
+dotnet add HelloDoorTutorial/HelloDoorTutorial.csproj reference InteractionFlow.Standard/InteractionFlow.Standard.csproj
+```
+
+下の 10 ファイルを表示名のパスで `HelloDoorTutorial` 内に保存し、生成済みの `Program.cs` は Step 9 のコードで置き換えます。
+ファイルを保存したら、`dotnet run --project HelloDoorTutorial` を実行します。
+
 ### 実装
 
-#### Step 1. User 入力を Interaction が扱うコマンドとして定義します。
+#### Step 1. 入力を Interaction が扱うコマンドに変換します。
+
+`DoorCommand` は Interaction が扱う入力です。`DoorRules.ParseCommand` が文字列をコマンドに変換し、空入力を `Exit` として解釈します。
 
 <details>
 <summary><code>Entities/DoorCommand.cs</code> のコードを表示</summary>
@@ -371,7 +370,7 @@ dotnet run --project InteractionFlow.Samples.HelloDoor
 ```csharp
 namespace InteractionFlow.Samples.HelloDoor.Entities
 {
-    internal enum DoorCommand
+    public enum DoorCommand
     {
         Open,
         Close,
@@ -383,9 +382,34 @@ namespace InteractionFlow.Samples.HelloDoor.Entities
 
 </details>
 
-#### Step 2. Context に載せるドアの状態を定義します。
+<details>
+<summary><code>Entities/DoorRules.cs</code> のコードを表示</summary>
 
-`IsOpen` は現在の開閉状態、`ExitRequested` は SystemFlow のループ終了要求です。
+```csharp
+namespace InteractionFlow.Samples.HelloDoor.Entities
+{
+    public static class DoorRules
+    {
+        public static DoorCommand ParseCommand(string? text)
+        {
+            return text?.ToUpperInvariant() switch
+            {
+                "OPEN" => DoorCommand.Open,
+                "CLOSE" => DoorCommand.Close,
+                "" or null => DoorCommand.Exit,
+                _ => DoorCommand.Unknown,
+            };
+        }
+    }
+}
+```
+
+</details>
+
+#### Step 2. 文脈値として渡すドアの状態を定義します。
+
+`IsOpen` は現在の開閉状態です。`ApplyCommand` はコマンドを適用して結果のメッセージを返します。
+ドアが開いているときに `Exit` を受け取ると `ExitRequested` が立ち、SystemFlow がループを終了できます。
 
 <details>
 <summary><code>Entities/DoorState.cs</code> のコードを表示</summary>
@@ -393,11 +417,48 @@ namespace InteractionFlow.Samples.HelloDoor.Entities
 ```csharp
 namespace InteractionFlow.Samples.HelloDoor.Entities
 {
-    internal sealed class DoorState
+    public sealed class DoorState
     {
         public bool IsOpen { get; set; }
 
         public bool ExitRequested { get; set; }
+
+        public string ApplyCommand(DoorCommand command)
+        {
+            if (IsOpen)
+            {
+                switch (command)
+                {
+                    case DoorCommand.Open:
+                        return "The door is already open.";
+
+                    case DoorCommand.Close:
+                        IsOpen = false;
+                        return "The door closed.";
+
+                    case DoorCommand.Exit:
+                        ExitRequested = true;
+                        return "Welcome to the world of Interaction Flow! Enjoy your adventure!";
+                }
+            }
+            else
+            {
+                switch (command)
+                {
+                    case DoorCommand.Open:
+                        IsOpen = true;
+                        return "The door opened.";
+
+                    case DoorCommand.Close:
+                        return "The door is already closed.";
+
+                    case DoorCommand.Exit:
+                        return "You need to open the door to exit!";
+                }
+            }
+
+            return "Use Open or Close.";
+        }
     }
 }
 ```
@@ -409,7 +470,7 @@ namespace InteractionFlow.Samples.HelloDoor.Entities
 ユーザー操作の `DoorCommand` への変換を担当します。
 
 <details>
-<summary><code>ExternalPorts/OperationPorts/IDoorOperation.cs</code> のコードを表示</summary>
+<summary><code>ExternalPorts/IDoorOperation.cs</code> のコードを表示</summary>
 
 ```csharp
 using InteractionFlow.Core.Entities.Contexts;
@@ -417,11 +478,11 @@ using InteractionFlow.Core.ExternalPorts;
 using InteractionFlow.Samples.HelloDoor.Entities;
 using System.Threading.Tasks;
 
-namespace InteractionFlow.Samples.HelloDoor.ExternalPorts.OperationPorts
+namespace InteractionFlow.Samples.HelloDoor.ExternalPorts
 {
-    internal interface IDoorOperation : IOperationPort
+    public interface IDoorOperation : IOperationPort
     {
-        ValueTask<DoorCommand> ReadCommandAsync(IFlowContext context);
+        ValueTask<DoorCommand> ReadDoorCommandAsync(IFlowContext context);
     }
 }
 ```
@@ -430,10 +491,10 @@ namespace InteractionFlow.Samples.HelloDoor.ExternalPorts.OperationPorts
 
 #### Step 4. Interaction から扱うシステム反応を定義します。
 
-指定された `DoorCommand` による Context への影響と結果表示を担当します。
+渡された `DoorCommand` を適用し、その結果をユーザーに伝えるための Port です。
 
 <details>
-<summary><code>ExternalPorts/ReactionPorts/IDoorReaction.cs</code> のコードを表示</summary>
+<summary><code>ExternalPorts/IDoorReaction.cs</code> のコードを表示</summary>
 
 ```csharp
 using InteractionFlow.Core.Entities.Contexts;
@@ -441,11 +502,11 @@ using InteractionFlow.Core.ExternalPorts;
 using InteractionFlow.Samples.HelloDoor.Entities;
 using System.Threading.Tasks;
 
-namespace InteractionFlow.Samples.HelloDoor.ExternalPorts.ReactionPorts
+namespace InteractionFlow.Samples.HelloDoor.ExternalPorts
 {
-    internal interface IDoorReaction : IReactionPort
+    public interface IDoorReaction : IReactionPort
     {
-        ValueTask<ReactionEnd> ReactAsync(IFlowContext context, DoorCommand command);
+        ValueTask<ReactionEnd> ReactDoorAsync(IFlowContext context, DoorCommand command);
     }
 }
 ```
@@ -454,39 +515,33 @@ namespace InteractionFlow.Samples.HelloDoor.ExternalPorts.ReactionPorts
 
 #### Step 5. ユーザー操作 を Console で実装します。
 
-Console 標準入力による `DoorCommand` の取得を担当します。
+Console から入力を読み取り、`DoorRules` で `DoorCommand` に変換します。
 
 <details>
-<summary><code>Externals/Operations/ConsoleDoorOperation.cs</code> のコードを表示</summary>
+<summary><code>Externals/ConsoleDoorOperation.cs</code> のコードを表示</summary>
 
 ```csharp
 using InteractionFlow.Core.Entities.Contexts;
 using InteractionFlow.Core.Externals;
 using InteractionFlow.Samples.HelloDoor.Entities;
-using InteractionFlow.Samples.HelloDoor.ExternalPorts.OperationPorts;
+using InteractionFlow.Samples.HelloDoor.ExternalPorts;
 using System;
 using System.Threading.Tasks;
 
-namespace InteractionFlow.Samples.HelloDoor.Externals.Operations
+namespace InteractionFlow.Samples.HelloDoor.Externals
 {
-    internal sealed class ConsoleDoorOperation : Operation, IDoorOperation
+    public sealed class ConsoleDoorOperation : Operation, IDoorOperation
     {
         public override void ForceResetMemoryState()
         {
         }
 
-        public ValueTask<DoorCommand> ReadCommandAsync(IFlowContext context)
+        public ValueTask<DoorCommand> ReadDoorCommandAsync(IFlowContext context)
         {
             Console.Write("Door command (Open/Close, Enter to exit): ");
             var text = Console.ReadLine()?.Trim();
-
-            return new(text?.ToUpperInvariant() switch
-            {
-                "OPEN" => DoorCommand.Open,
-                "CLOSE" => DoorCommand.Close,
-                "" or null => DoorCommand.Exit,
-                _ => DoorCommand.Unknown,
-            });
+            var command = DoorRules.ParseCommand(text);
+            return ValueTask.FromResult(command);
         }
     }
 }
@@ -496,66 +551,49 @@ namespace InteractionFlow.Samples.HelloDoor.Externals.Operations
 
 #### Step 6. システム反応 を Console で実装します。
 
-`DoorCommand` に応じた `DoorState` の更新と、
-Console 標準出力による User への結果表示を担当します。
-`DoorState` を取得できない場合は成功として続行せず、例外を含む `ReactionEnd` を返します。
-これにより、呼び出し側は状態を更新できない異常を終了結果として扱えます。
+`IFlowContext` から `GetRequired<DoorState>()` で状態を取得し、コマンドを適用して結果を Console に出力します。
+状態が提供されていない場合は、`RequiredContextValueNotFoundException` を保持する `ReactionEnd` を返します。
 
 <details>
-<summary><code>Externals/Reactions/ConsoleDoorReaction.cs</code> のコードを表示</summary>
+<summary><code>Externals/ConsoleDoorReaction.cs</code> のコードを表示</summary>
 
 ```csharp
 using InteractionFlow.Core.Entities.Contexts;
 using InteractionFlow.Core.Externals;
 using InteractionFlow.Samples.HelloDoor.Entities;
-using InteractionFlow.Samples.HelloDoor.ExternalPorts.ReactionPorts;
+using InteractionFlow.Samples.HelloDoor.ExternalPorts;
 using System;
 using System.Threading.Tasks;
 
-namespace InteractionFlow.Samples.HelloDoor.Externals.Reactions
+namespace InteractionFlow.Samples.HelloDoor.Externals
 {
-    internal sealed class ConsoleDoorReaction : Reaction, IDoorReaction
+    public sealed class ConsoleDoorReaction : Reaction, IDoorReaction
     {
         public override void ForceResetMemoryState()
         {
         }
 
-        public ValueTask<ReactionEnd> ReactAsync(IFlowContext context, DoorCommand command)
+        public ValueTask<ReactionEnd> ReactDoorAsync(IFlowContext context, DoorCommand command)
         {
-            if (!context.TryGet<DoorState>(out var door))
+            try
             {
-                return new(GetEnd(new Exception("No door context.")));
+                var exception = ReactDoorValueAsync(context, command);
+                return ValueTask.FromResult(GetEnd(exception));
             }
-
-            Console.WriteLine(GetMessageAndUpdateState(door, command));
-            return new(GetEnd());
+            catch (RequiredContextValueNotFoundException exception)
+            {
+                return ValueTask.FromResult(GetEnd(exception));
+            }
         }
 
-        private static string GetMessageAndUpdateState(DoorState door, DoorCommand command)
+        private static Exception? ReactDoorValueAsync(IFlowContext context, DoorCommand command)
         {
-            switch (command)
-            {
-                case DoorCommand.Open when !door.IsOpen:
-                    door.IsOpen = true;
-                    return "The door opens.";
+            var door = context.GetRequired<DoorState>();
 
-                case DoorCommand.Open:
-                    return "The door is already open.";
+            var message = door.ApplyCommand(command);
+            Console.WriteLine(message);
 
-                case DoorCommand.Close when door.IsOpen:
-                    door.IsOpen = false;
-                    return "The door closes.";
-
-                case DoorCommand.Close:
-                    return "The door is already closed.";
-
-                case DoorCommand.Exit:
-                    door.ExitRequested = true;
-                    return "Goodbye.";
-
-                default:
-                    return "Use Open or Close.";
-            }
+            return null;
         }
     }
 }
@@ -565,7 +603,7 @@ namespace InteractionFlow.Samples.HelloDoor.Externals.Reactions
 
 #### Step 7. 相互作用を実装します。
 
-ここではユーザー操作（`IDoorOperation`）から `DoorCommand` を取得し、`IDoorReaction` へ渡します。ドア状態の更新と結果表示は Reaction 側で行われています。
+`IDoorOperation` から `DoorCommand` を取得して `IDoorReaction` に渡し、その終了結果を返します。
 
 <details>
 <summary><code>Interactions/OperateDoor.cs</code> のコードを表示</summary>
@@ -574,24 +612,23 @@ namespace InteractionFlow.Samples.HelloDoor.Externals.Reactions
 using InteractionFlow.Core.Entities.Contexts;
 using InteractionFlow.Core.ExternalPorts;
 using InteractionFlow.Core.Interactions;
-using InteractionFlow.Samples.HelloDoor.ExternalPorts.OperationPorts;
-using InteractionFlow.Samples.HelloDoor.ExternalPorts.ReactionPorts;
+using InteractionFlow.Samples.HelloDoor.ExternalPorts;
 using System;
 using System.Threading.Tasks;
 
 namespace InteractionFlow.Samples.HelloDoor.Interactions
 {
-    internal sealed class OperateDoor(
+    public sealed class OperateDoor(
         IDoorOperation operation,
         IDoorReaction reaction,
         IExceptionPort<Exception> exceptionPort,
         ICancellationPort cancellationPort)
         : Interaction(exceptionPort, cancellationPort, operation, reaction)
     {
-        protected override async Task<ReactionEnd> ExecuteCoreAsync(IFlowContext context)
+        protected override async ValueTask<ReactionEnd> ExecuteCoreAsync(IFlowContext context)
         {
-            var command = await operation.ReadCommandAsync(context);
-            return await reaction.ReactAsync(context, command);
+            var command = await operation.ReadDoorCommandAsync(context);
+            return await reaction.ReactDoorAsync(context, command);
         }
     }
 }
@@ -616,7 +653,7 @@ using System.Threading.Tasks;
 
 namespace InteractionFlow.Samples.HelloDoor.SystemFlows
 {
-    internal sealed class DoorSystemFlow(OperateDoor operateDoor)
+    public sealed class DoorSystemFlow(OperateDoor operateDoor)
         : SystemFlow<IFlowContext>(operateDoor)
     {
         protected override async Task<InteractionEnd> ExecuteCoreAsync(IFlowContext context)
@@ -632,8 +669,7 @@ namespace InteractionFlow.Samples.HelloDoor.SystemFlows
                     break;
                 }
 
-                if (context.TryGet<DoorState>(out var door) &&
-                    door.ExitRequested)
+                if (context.GetRequired<DoorState>().ExitRequested)
                 {
                     break;
                 }
@@ -649,7 +685,7 @@ namespace InteractionFlow.Samples.HelloDoor.SystemFlows
 
 #### Step 9. エントリーポイントで、実行環境の組み立てと実行を実装します。
 
-`ScopeBuilder`を用いてPort、External実装、InteractionをDIへ登録し、初期ContextとSystemFlowを構築して実行します。`OperateDoor` は、`Interaction` 基底クラスが例外やキャンセルを Reaction として扱うための実装も必要とします。この実装として Console 実装を登録するために、`ConsoleBuilder.Profile` も適用します。実行後は `InteractionEnd` を確認し、未解決例外が含まれる場合にエントリーポイントで表示します。
+`ScopeBuilder`を用いてPort、External実装、InteractionをDIへ登録し、初期ContextとSystemFlowを構築して実行します。`OperateDoor` は、`Interaction` 基底クラスが例外やキャンセルを Reaction として扱うための実装も必要とします。この実装として Console 実装を登録するために、`ConsoleProfile.Default` も適用します。実行後は `InteractionEnd` を確認し、未解決例外が含まれる場合にエントリーポイントで表示します。
 
 <details>
 <summary><code>Program.cs</code> のコードを表示</summary>
@@ -657,10 +693,8 @@ namespace InteractionFlow.Samples.HelloDoor.SystemFlows
 ```csharp
 using InteractionFlow.Core.Entities.Contexts;
 using InteractionFlow.Samples.HelloDoor.Entities;
-using InteractionFlow.Samples.HelloDoor.ExternalPorts.OperationPorts;
-using InteractionFlow.Samples.HelloDoor.ExternalPorts.ReactionPorts;
-using InteractionFlow.Samples.HelloDoor.Externals.Operations;
-using InteractionFlow.Samples.HelloDoor.Externals.Reactions;
+using InteractionFlow.Samples.HelloDoor.ExternalPorts;
+using InteractionFlow.Samples.HelloDoor.Externals;
 using InteractionFlow.Samples.HelloDoor.Interactions;
 using InteractionFlow.Samples.HelloDoor.SystemFlows;
 using InteractionFlow.Standard.Builders;
@@ -679,7 +713,7 @@ namespace InteractionFlow.Samples.HelloDoor
             // Port と External 実装、Interaction を DI に登録します。
             builder
                 // Interaction の基底クラスが利用する例外/キャンセル表示 Port も登録します。
-                .Apply(ConsoleBuilder.Profile)
+                .Apply(ConsoleProfile.Default)
                 .UseFunction<IDoorOperation, ConsoleDoorOperation>()
                 .UseFunction<IDoorReaction, ConsoleDoorReaction>()
                 .UseInteraction<OperateDoor>();
@@ -714,18 +748,20 @@ namespace InteractionFlow.Samples.HelloDoor
 
 ```text
 Door command (Open/Close, Enter to exit): Open
-The door opens.
+The door opened.
 Door command (Open/Close, Enter to exit): Open
 The door is already open.
 Door command (Open/Close, Enter to exit): Close
-The door closes.
-Door command (Open/Close, Enter to exit): Close
-The door is already closed.
+The door closed.
 Door command (Open/Close, Enter to exit):
-Goodbye.
+You need to open the door to exit!
+Door command (Open/Close, Enter to exit): Open
+The door opened.
+Door command (Open/Close, Enter to exit):
+Welcome to the world of Interaction Flow! Enjoy your adventure!
 ```
 
-`DoorState` がない Context で実行された場合は、`ConsoleDoorReaction` が例外を含む終了結果を返します。`DoorSystemFlow` はそれ以上の操作を行わず、`Program` が最終例外を表示します。
+Step 6 のように `DoorState` の欠落が終了結果に含まれると、`DoorSystemFlow` は反復を終了し、`Program` がその例外を表示します。
 
 #### 責務と関心
 
@@ -733,7 +769,8 @@ Goodbye.
 
 | 要素 | 責務 | 関心 |
 | --- | --- | --- |
-| `DoorState`             | ドアの状態の表現 | ドアはどのような情報を持つか？ |
+| `DoorRules` | 入力文字列の解釈 | どの入力がどのコマンドに当たるか？ |
+| `DoorState`             | コマンドに応じたドアの状態遷移 | 現在の状態で、その操作がどんな結果になるか？ |
 | `IDoorOperation`   | ユーザーによるドアの操作の抽象化 | ユーザーはドアに対して何ができるか？ |
 | `IDoorReaction`    | システムによるドアの反応の抽象化 | ドアはユーザーに対して何ができるか？ |
 | `ConsoleDoorOperation` | Console によるドアの操作の実装 | ドアの操作をどのように実現できるか？ |
@@ -742,20 +779,23 @@ Goodbye.
 | `DoorSystemFlow`                    | ドアにおけるユーザー体験の実装 | ドアはユーザーにどのように体験されるか？ |
 | `Program`                        | システムの実体化<br/>Context の組み立て<br/>システムの実行 | どんなドアと、どんなユーザーを組み合わせるか？ |
 
-このような責務と関心の分離は、コードのクリーンさを保ちながら、ユーザー体験と、ユーザー体験の設計をクリーンに保つことができます。
-
-**Interaction Flow Architecture を用いることで、**<br/>
-**コードとユーザー体験の構造を自然に対応させ、**<br/>
-**開発の品質とユーザー体験の品質を同じ視点で設計できるようになります。**
+`OperateDoor` を読むと、一回の操作がどの反応につながるかが分かります。
+`DoorSystemFlow` を読むと、そのやり取りがどう繰り返され、いつ終わるかが分かります。
+Interaction Flow Architecture では、このようにユーザー体験の構造に沿ってコードの責務を分けます。
+各要素が何を担当するかというコードの設計と、操作・反応・終了が自然につながるかというユーザー体験の設計を、同じ構造を見ながら検討できます。
 
 <details>
 
-<summary>💡 Tips: なぜ ConsoleDoorReaction が Context を更新するのか？</summary>
+<summary>💡 Tips：なぜ ConsoleDoorReaction が状態更新と表示を担当するのか？</summary>
 
-> このサンプルでは、Context を更新しているのは OperateDoor (Interaction) ではなく ConsoleDoorReaction (Reaction) です。
-> Interaction Flow Architecture では、「Reaction は、Context の更新をユーザーから観察可能な形で実行するもの」と考えます。
-> この設計により、すべての Context 更新がユーザーから観察可能な反応と対応し、「状態だけ変わる」「表示だけ変わる」といったユーザー体験の不整合を防ぎやすくなります。
-> また、Reaction の実装漏れも動作エラーや UI の無反応として現れるため、責務の漏れを発見しやすくなります。
+> Interaction Flow Architecture では、次の相互作用に影響する状態の変化を、ユーザーが知り得る形でやり取りに組み込むことを重視します。
+> システムの反応として変化を伝えるときは、その更新と提示を Reaction にまとめます。
+>
+> この例では、`ConsoleDoorReaction` が `DoorState.ApplyCommand` で操作を適用し、その結果を表示します。
+> ユーザーは「ドアが開いた」という応答を手がかりに、閉めるか、そのまま先へ進むかを選べます。
+> 更新と提示の対応を一か所で追えるため、状態だけが変わって応答がなかったり、表示だけが変わって状態が更新されなかったりする不整合を、
+> コードレビューや実行結果から見つけやすくなります。
+>
 > 詳細は、[ライブラリの実装 - Context 更新の原則](./docs/LIBRARY_IMPLEMENTATION.md#context-update-principle) をご覧ください。
 
 </details>
@@ -801,7 +841,7 @@ Interaction Flow とその実装ライブラリについて、三つの異なる
 >
 > `ContextTape` は、`Context` を計算テープとして扱うための計算モデル上の概念です。
 >
-> `IFlowContext` は、`Context` をプログラムで扱うためのインターフェースです。
+> `IFlowContext` は、`Context` のうち System 側で扱う文脈を提供する実装上のインターフェースです。
 >
 > `ContextTape` と `IFlowContext` は同じ実体の異なる名前ではありません。
 >
@@ -850,9 +890,11 @@ Interaction Flow Architecture の C# ライブラリでは、アーキテクチ�
 | [Notepad.Core](./InteractionFlow.Samples.Notepad.Core) | Notepad のユーザー体験を実行環境から分離して定義する | Entity / Port / Interaction / System Flow の分割と、通常版・Secure 版で共有する中核設計 |
 | [Notepad](./InteractionFlow.Samples.Notepad) | `Notepad.Core` を通常の Console・ファイル保存で実行する | 新 Console Port、FilePersistence、テキスト Serializer を接続する構成 |
 | [Notepad.Secure](./InteractionFlow.Samples.Notepad.Secure) | 同じ中核設計へ安全なログインと保存処理を統合する | 共通 Flow を維持したログイン Operation・Serializer の差し替え、暗号化、鍵素材の寿命管理 |
+| [Raylib Counter](./InteractionFlow.Samples.Raylib/README.md) | 小さなカウンターを描画する | フレーム単位の入力・描画とバックグラウンドの非同期フローの接続、停止と合流 |
 | [EscapeGame](./InteractionFlow.Samples.EscapeGame) | ターン制ゲームと描画を並行実行する | 役割別Context契約と名前空間、共有状態と実行スコープ、提示完了待機、ポーズ・再開、停止・合流 |
 
 初めて読む場合は、最小構成の `HelloDoor` から始めます。Context の拡張は `HelloDoor.Lock`、複数の Interaction の合成は `Parrot`、実行環境との分離や差し替えは `Notepad.Core` と二つの実行サンプルで段階的に確認できます。
+描画との接続は Raylib Counter で確認し、ターン進行やポーズを組み合わせる例は EscapeGame を参照してください。
 
 ---
 

@@ -10,7 +10,7 @@ Notepad Secure 版、EscapeGame、Notepad 共通・通常版、Raylib Counter、
 失敗値を最初に読む呼び出し側と、その値で選ぶ処理を確認しました。
 失敗値を使う目的として、回復経路の選択に加え、既に返された終了結果をチェーンの先へ運ぶことも検討しました。
 取り消しや正常停止はアプリケーションの進行状態として扱い、診断には元の原因例外を残しました。
-[Result API の契約](../RESULT.md) · [終了結果の契約](../REACTION_RESULTS.md)
+[Result API の契約](../api/RESULT.md) · [終了結果の契約](../api/REACTION_RESULTS.md)
 
 ## Notepad Secure 版
 

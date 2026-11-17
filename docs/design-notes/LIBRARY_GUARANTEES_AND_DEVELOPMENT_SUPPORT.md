@@ -199,7 +199,7 @@ Interaction内の中間Reactionと最終Reaction、送出例外・キャンセ�
 Contextへの実行管理の集約、フレームループ・スレッド方式の一律指定は初期候補にしません。
 汎用フローDSL・スケジューラーや、性能だけを目的にした複雑なプールも、必要性の実測なしに導入しません。
 
-関連: [現行の終了結果](../REACTION_RESULTS.md)、[Context](../CONTEXT_VALUES.md)、[キャンセル](../CANCELLATION.md)、
+関連: [現行の終了結果](../api/REACTION_RESULTS.md)、[Context](../api/CONTEXT_VALUES.md)、[キャンセル](../api/CANCELLATION.md)、
 [実行性能の計測](./INTERACTION_EXECUTION_PERFORMANCE_PLAN.md)、
 [EscapeGame](../../InteractionFlow.Samples.EscapeGame/README.md)、
 [Notepadの編集処理](../../InteractionFlow.Samples.Notepad.Core/Interactions/NoteEditor.cs)。

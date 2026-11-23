@@ -65,7 +65,7 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Shared.Entities
         {
         }
 
-        protected virtual void OnRemoveDraw(IDrawWriter writer)
+        protected virtual void OnEndDraw(IDrawWriter writer)
         {
         }
 
@@ -76,43 +76,45 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Shared.Entities
         public void Draw(IDrawWriter writer)
         {
             var init = DrawState.Init;
-            DrawState = new(false, DrawState.CurrentState, State);
+            var drawState = new DrawState(false, DrawState.CurrentState, State);
 
             if (init)
             {
                 OnInitDraw(writer);
             }
 
-            if (DrawState.OnChangeEvent)
+            if (drawState.OnChangeEvent)
             {
-                switch (DrawState.CurrentState)
+                switch (drawState.CurrentState)
                 {
                     case GameObjectLifeTime.Living:
                         OnCreateDraw(writer);
-                        OnUpdateDraw(writer, DrawState);
+                        OnUpdateDraw(writer, drawState);
                         break;
                     case GameObjectLifeTime.Destroy:
                         OnDestroyDraw(writer);
-                        OnUpdateDraw(writer, DrawState);
+                        OnUpdateDraw(writer, drawState);
                         break;
-                    case GameObjectLifeTime.Remove:
-                        OnRemoveDraw(writer);
+                    case GameObjectLifeTime.Removed:
+                        OnEndDraw(writer);
                         break;
                 }
             }
             else
             {
-                switch (DrawState.CurrentState)
+                switch (drawState.CurrentState)
                 {
                     case GameObjectLifeTime.Living:
                     case GameObjectLifeTime.Destroy:
-                        OnUpdateDraw(writer, DrawState);
+                        OnUpdateDraw(writer, drawState);
                         break;
                 }
             }
+
+            DrawState = drawState;
         }
 
-        public GameObjectLifeTime Update(GameObjectUpdateInfo info)
+        public void Update(GameObjectUpdateInfo info)
         {
             switch (State)
             {
@@ -132,8 +134,6 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Shared.Entities
                     State = GameObjectLifeTime.Removed;
                     break;
             }
-
-            return State;
         }
 
         public static void Collision(GameObjectCollisionInfo info, GameObject go1, GameObject go2)

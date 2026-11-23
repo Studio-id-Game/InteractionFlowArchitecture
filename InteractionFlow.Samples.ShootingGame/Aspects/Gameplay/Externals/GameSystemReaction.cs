@@ -63,10 +63,15 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Externals
 
             try
             {
-                foreach (var gameObject in gameObjectsCopy!)
+                foreach (var gameObject in gameObjectsCopy)
                 {
-                    var objectState = gameObject.Update(updateInfo);
-                    if (objectState == GameObjectLifeTime.Removed)
+                    if (gameObject.State != GameObjectLifeTime.Removed)
+                    {
+                        gameObject.Update(updateInfo);
+                    }
+
+                    if (gameObject.State == GameObjectLifeTime.Removed &&
+                        gameObject.DrawState.CurrentState == GameObjectLifeTime.Removed)
                     {
                         gameObjectStorage.RemoveAndDispose(gameObject.ObjectId);
                     }

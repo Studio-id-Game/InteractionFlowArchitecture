@@ -16,7 +16,8 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Shared.Externals
 
         protected override Result CanRemoveValue(GameObjectId key, GameObject value)
         {
-            return value.State == GameObjectLifeTime.Removed ? Result.Success : new System.InvalidOperationException();
+            return value.State == GameObjectLifeTime.Removed && value.DrawState.CurrentState == GameObjectLifeTime.Removed ?
+                Result.Success : new System.InvalidOperationException();
         }
 
         protected override Result<GameObject> CreateNewValue(GameObjectId key)

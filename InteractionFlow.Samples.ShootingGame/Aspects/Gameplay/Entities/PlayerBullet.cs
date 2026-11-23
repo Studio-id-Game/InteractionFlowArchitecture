@@ -23,7 +23,7 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Entities
         protected override void OnUpdate(GameObjectUpdateInfo state)
         {
             var view = state.World;
-            var speed = new Vector2(0, 100);
+            var speed = new Vector2(0, 200);
             Position += speed * view.DeltaSeconds;
 
             if (!view.IsInsideWorld(Position, new Vector2(Radius, Radius)))
@@ -34,7 +34,7 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Entities
 
         protected override void OnUpdateDraw(IDrawWriter writer, DrawState drawState)
         {
-            writer.DrawShape(DrawStyleId.Default, DrawTransform.Default, new() { ShapeMode = DrawMode.Circle, CircleRadius = Radius });
+            writer.DrawShape(new("PlayerBullet"), DrawTransform.Default, new() { ShapeMode = DrawMode.Circle, CircleRadius = Radius });
         }
 
         protected override void OnCollision(GameObjectCollisionInfo state, GameObject other)

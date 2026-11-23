@@ -1,5 +1,6 @@
 using InteractionFlow.Samples.ShootingGame.Aspects.Shared.Entities;
 using InteractionFlow.Samples.ShootingGame.Aspects.Shared.Entities.Drawer;
+using System.Drawing;
 using System.Numerics;
 
 namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Entities
@@ -12,7 +13,7 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Entities
 
         public override float Radius => 5;
 
-        public Vector2 Speed { get; set; } = new(50, 50);
+        public Vector2 Speed { get; set; } = new(100, 100);
 
         protected override void OnUpdate(GameObjectUpdateInfo info)
         {
@@ -41,6 +42,11 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Entities
             }
 
             return bullets;
+        }
+
+        protected override void OnInitDraw(IDrawWriter writer)
+        {
+            writer.SetStyle(new("PlayerBullet"), new DrawStyle(new DrawColor(Color.OrangeRed)).GetSnapshot());
         }
 
         protected override void OnUpdateDraw(IDrawWriter writer, DrawState drawState)

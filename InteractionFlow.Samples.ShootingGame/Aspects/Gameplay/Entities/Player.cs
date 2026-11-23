@@ -15,12 +15,15 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Entities
 
         public Vector2 Speed { get; set; } = new(100, 100);
 
+        private float time = 0.0f;
+
         protected override void OnUpdate(GameObjectUpdateInfo info)
         {
             var world = info.World;
             Position += moveValue * Speed * world.DeltaSeconds;
             Position = world.GetInsideWorldPosition(Position, new Vector2(Radius, Radius));
             moveValue = Vector2.Zero;
+            time += info.World.DeltaSeconds;
         }
 
         public void Move(Vector2 move)
@@ -28,8 +31,15 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Entities
             moveValue = move;
         }
 
+        private float bulletTime = 0.0f;
+
         public GameObjectId[] CreateBulletIDs()
         {
+            if ((time - bulletTime) < 0.1f)
+            {
+                return [];
+            }
+
             GameObjectId[] bullets = new GameObjectId[bulletPositions.Length];
 
             for (int i = 0; i < bulletPositions.Length; i++)
@@ -40,6 +50,8 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Entities
                     return new(id, this, pos, 1);
                 });
             }
+
+            bulletTime = time;
 
             return bullets;
         }

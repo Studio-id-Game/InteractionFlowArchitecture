@@ -1,5 +1,6 @@
 using InteractionFlow.Samples.ShootingGame.Aspects.Shared.Entities.Drawer;
 using System.Numerics;
+using System.Threading;
 
 namespace InteractionFlow.Samples.ShootingGame.Aspects.Shared.Entities
 {
@@ -13,6 +14,10 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Shared.Entities
 
     public abstract class GameObject(GameObjectId objectId)
     {
+        private readonly Lock stateGate = new();
+        private GameObjectLifeTime state = GameObjectLifeTime.Awaik;
+        private DrawState drawState = new(true, GameObjectLifeTime.Awaik, GameObjectLifeTime.Awaik);
+
         public GameObjectTransform Transform { get; } = new() { ObjectId = objectId };
 
         public Vector2 Position
@@ -33,12 +38,39 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Shared.Entities
             set => Transform.ObjectAngleDegree = value;
         }
 
-        public GameObjectLifeTime State { get; protected set; } = GameObjectLifeTime.Awaik;
-        public DrawState DrawState { get; private set; } = new(true, GameObjectLifeTime.Awaik, GameObjectLifeTime.Awaik);
+        public GameObjectLifeTime State
+        {
+            get
+            {
+                lock (stateGate)
+                    return state;
+            }
+            protected set
+            {
+                lock (stateGate)
+                    state = value;
+            }
+        }
+
+        public DrawState DrawState
+        {
+            get
+            {
+                lock (stateGate)
+                    return drawState;
+            }
+        }
         public GameObjectId ObjectId { get; } = objectId;
         public abstract float Radius { get; }
 
-        public bool IsCompletelyRemoved => State == GameObjectLifeTime.Removed && DrawState.CurrentState == GameObjectLifeTime.Removed;
+        public bool IsCompletelyRemoved
+        {
+            get
+            {
+                lock (stateGate)
+                    return state == GameObjectLifeTime.Removed && drawState.CurrentState == GameObjectLifeTime.Removed;
+            }
+        }
 
         protected virtual void OnCreate(GameObjectUpdateInfo info)
         {
@@ -77,8 +109,13 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Shared.Entities
 
         public void Draw(IDrawSystemWriter writer)
         {
-            var init = DrawState.Init;
-            var drawState = new DrawState(false, DrawState.CurrentState, State);
+            bool init;
+            DrawState drawState;
+            lock (stateGate)
+            {
+                init = this.drawState.Init;
+                drawState = new DrawState(false, this.drawState.CurrentState, state);
+            }
 
             if (init)
             {
@@ -114,7 +151,11 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Shared.Entities
                 }
             }
 
-            DrawState = drawState;
+            // Publish completion only after callbacks and drawing registration cleanup succeed.
+            lock (stateGate)
+            {
+                this.drawState = drawState;
+            }
         }
 
         public void Update(GameObjectUpdateInfo info)

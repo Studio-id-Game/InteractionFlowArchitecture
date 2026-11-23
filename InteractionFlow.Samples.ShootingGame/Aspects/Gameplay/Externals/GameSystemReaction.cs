@@ -97,7 +97,7 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Externals
                     if (go_i.State != GameObjectLifeTime.Living)
                         continue;
 
-                    for (int j = i + 1; j < gameObjectStorage.Count; j++)
+                    for (int j = i + 1; j < gameObjectsCopy.Count; j++)
                     {
                         var go_j = gameObjectsCopy[j];
 

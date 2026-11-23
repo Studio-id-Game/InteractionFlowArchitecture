@@ -38,6 +38,8 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Shared.Entities
         public GameObjectId ObjectId { get; } = objectId;
         public abstract float Radius { get; }
 
+        public bool IsCompletelyRemoved => State == GameObjectLifeTime.Removed && DrawState.CurrentState == GameObjectLifeTime.Removed;
+
         protected virtual void OnCreate(GameObjectUpdateInfo info)
         {
         }
@@ -65,7 +67,7 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Shared.Entities
         {
         }
 
-        protected virtual void OnEndDraw(IDrawWriter writer)
+        protected virtual void OnEndDraw(IDrawEndWriter writer)
         {
         }
 
@@ -73,7 +75,7 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Shared.Entities
         {
         }
 
-        public void Draw(IDrawWriter writer)
+        public void Draw(IDrawSystemWriter writer)
         {
             var init = DrawState.Init;
             var drawState = new DrawState(false, DrawState.CurrentState, State);
@@ -97,6 +99,7 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Shared.Entities
                         break;
                     case GameObjectLifeTime.Removed:
                         OnEndDraw(writer);
+                        writer.RemoveObject();
                         break;
                 }
             }

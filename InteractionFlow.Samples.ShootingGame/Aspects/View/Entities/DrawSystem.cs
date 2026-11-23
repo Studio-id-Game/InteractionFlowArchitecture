@@ -8,7 +8,7 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.Entities
 {
     using LayerReaders = DrawDataArray<DrawData>;
     using Layers = DrawDataArray<DrawLayer?>;
-    using ObjectDrawWriters = DrawDataDictionary<DrawObjectId, IDrawWriter>;
+    using ObjectDrawWriters = DrawDataDictionary<DrawObjectId, IDrawSystemWriter>;
     using ObjectTransforms = DrawDataDictionary<DrawObjectId, GameObjectTransform.Snapshot>;
     using Styles = DrawDataDictionary<DrawStyleId, DrawStyle.Snapshot>;
 
@@ -37,8 +37,11 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.Entities
 
             foreach (var gameObject in gameObjectsCopy)
             {
-                var writer = GetObjectDrawWriter(gameObject.Transform);
-                gameObject.Draw(writer);
+                if (!gameObject.IsCompletelyRemoved)
+                {
+                    var writer = GetObjectDrawWriter(gameObject.Transform);
+                    gameObject.Draw(writer);
+                }
             }
 
             return new()
@@ -49,12 +52,7 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.Entities
             };
         }
 
-        private void RemoveObject(GameObjectId objectId)
-        {
-
-        }
-
-        private IDrawWriter GetObjectDrawWriter(GameObjectTransform transform)
+        private IDrawSystemWriter GetObjectDrawWriter(GameObjectTransform transform)
         {
             var drawId = new DrawObjectId(transform.ObjectId);
             using var objectDrawWriters = this.objectDrawWriters.EnterScope();
@@ -80,7 +78,7 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.Entities
             return layer;
         }
 
-        private class ObjectDrawWriter : IDrawWriter
+        private class ObjectDrawWriter : IDrawSystemWriter
         {
             private readonly DrawSystem drawSystem;
             private readonly DrawObjectId objectID;
@@ -97,6 +95,12 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.Entities
             {
                 using var styles = drawSystem.styles.EnterScope();
                 styles[styleId] = styleData;
+            }
+
+            public void RemoveStyle(DrawStyleId styleId)
+            {
+                using var styles = drawSystem.styles.EnterScope();
+                styles.Remove(styleId);
             }
 
             public void DrawShape(DrawStyleId styleId, DrawTransform transform, DrawShape shape)
@@ -120,6 +124,14 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.Entities
                 objectTransforms[objectID] = objectTransform;
             }
 
+            public void RemoveObject()
+            {
+                using var writers = drawSystem.objectDrawWriters.EnterScope();
+                using var transforms = drawSystem.objectTransforms.EnterScope();
+
+                transforms.Remove(objectID);
+                writers.Remove(objectID);
+            }
         }
     }
 }

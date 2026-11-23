@@ -70,8 +70,7 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Externals
                         gameObject.Update(updateInfo);
                     }
 
-                    if (gameObject.State == GameObjectLifeTime.Removed &&
-                        gameObject.DrawState.CurrentState == GameObjectLifeTime.Removed)
+                    if (gameObject.IsCompletelyRemoved)
                     {
                         gameObjectStorage.RemoveAndDispose(gameObject.ObjectId);
                     }

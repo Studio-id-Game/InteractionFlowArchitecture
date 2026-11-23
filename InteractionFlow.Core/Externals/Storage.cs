@@ -20,7 +20,19 @@ namespace InteractionFlow.Core.Externals
     public abstract class Storage<TKey, TValue> : IStoragePort<TKey, TValue>, IReadOnlyCollection<KeyValuePair<TKey, TValue>>, IDisposable
     {
         private readonly IDependencyNode[] dependency;
+
         private readonly Dictionary<TKey, TValue> items;
+        /// <summary>
+        /// 現在メモリ上に保持されている値のコレクションを取得します。
+        /// キャッシュとして機能する場合など、永続化されたすべての値を含むとは限りません。
+        /// </summary>
+        protected Dictionary<TKey, TValue>.ValueCollection MemoryValues => items.Values;
+
+        /// <summary>
+        /// 現在メモリ上に保持されているキーのコレクションを取得します。
+        /// キャッシュとして機能する場合など、永続化されたすべてのキーを含むとは限りません。
+        /// </summary>
+        protected Dictionary<TKey, TValue>.KeyCollection MemoryKeys => items.Keys;
 
         /// <summary>
         /// キー比較方法と依存ノードを指定して、空のメモリー Storage を作成します。

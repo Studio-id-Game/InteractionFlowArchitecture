@@ -1,0 +1,35 @@
+using InteractionFlow.Core.Entities.Contexts;
+using InteractionFlow.Core.ExternalPorts;
+using InteractionFlow.Core.Interactions;
+using InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Entities;
+using InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.ExternalPorts;
+using InteractionFlow.Samples.ShootingGame.Aspects.Shared.Entities;
+using InteractionFlow.Samples.ShootingGame.Aspects.Shared.ExternalPorts;
+using InteractionFlow.Samples.ShootingGame.Aspects.View.Entities;
+using System;
+using System.Threading.Tasks;
+
+namespace InteractionFlow.Samples.ShootingGame.Aspects.Shared.Interactions
+{
+    internal sealed class InitInteraction(
+        IExceptionPort<Exception> exceptionPort,
+        ICancellationPort cancellationPort,
+        IGameObjectStorage gameObjectStorage,
+        IGameSystemReactionPort gameSystemReaction) :
+        Interaction<FlowContext>(exceptionPort, cancellationPort, gameObjectStorage, gameSystemReaction)
+    {
+        protected override ValueTask<ReactionEnd> ExecuteCoreAsync(FlowContext context)
+        {
+            var player = gameObjectStorage.GetOrCreate(GameObjectId.New(id => new Player(id)));
+            player.ThrowIfError();
+            context
+                .With(player.Value)
+                .With(new Controll())
+                .With(new ControllView())
+                .With(new WorldData() { DeltaSeconds = 1f / 30f, Size = new(200, 200), Pivot = new(0.5f, 0.1f) })
+                .With(new DrawSystem());
+
+            return ValueTask.FromResult(gameSystemReaction.Init());
+        }
+    }
+}

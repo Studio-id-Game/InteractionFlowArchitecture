@@ -40,6 +40,14 @@ public readonly struct Result
     public ResultException? Error { get; }
 
     /// <summary>
+    /// 成功値を追加し、結果の状態と例外を引き継ぎます。
+    /// </summary>
+    /// <typeparam name="T">追加する成功値の型</typeparam>
+    /// <param name="value">追加する成功値</param>
+    /// <returns></returns>
+    public Result<T> WithValue<T>(T value) => HasError(out var e) ? e : Result<T>.CreateSuccess(value);
+
+    /// <summary>
     /// 失敗結果の場合、保持している例外を送出します。
     /// </summary>
     /// <exception cref="ResultException">この結果が失敗を表している場合に発生します。</exception>
@@ -48,6 +56,7 @@ public readonly struct Result
         if (Error != null)
             throw Error;
     }
+
 
     /// <summary>
     /// 例外を保持しているかどうかを判定し、取得します。

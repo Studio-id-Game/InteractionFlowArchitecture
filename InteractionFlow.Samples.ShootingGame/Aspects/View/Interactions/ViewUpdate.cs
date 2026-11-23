@@ -31,7 +31,8 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.Interactions
                 .Then(context =>
                 {
                     var drawSystem = context.GetRequired<DrawSystem>();
-                    return window.NextFrame(background, drawSystem).AsResult();
+                    var world = context.GetRequired<WorldData>();
+                    return window.NextFrame(background, drawSystem, world).AsResult();
                 })
                 .Resolve(v => v, e => throw e);
 

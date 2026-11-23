@@ -7,6 +7,7 @@ using InteractionFlow.Samples.ShootingGame.Aspects.View.Entities;
 using InteractionFlow.Samples.ShootingGame.Aspects.View.ExternalPorts;
 using Raylib_cs;
 using System.Collections.Generic;
+using System.Numerics;
 
 namespace InteractionFlow.Samples.ShootingGame.Aspects.View.Externals
 {
@@ -27,16 +28,14 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.Externals
             return GetEnd();
         }
 
-        public ReactionEnd NextFrame(DrawColor background, DrawSystem draw)
+        public ReactionEnd NextFrame(DrawColor background, DrawSystem draw, WorldData world)
         {
-            //float deltaTime = Raylib.GetFrameTime();
-
             // 描画開始
             Raylib.BeginDrawing();
 
             try
             {
-                Rendering(C(background), draw);
+                Rendering(RaylibShapeRenderer.ToColor(background), draw, world);
             }
             finally
             {
@@ -55,9 +54,11 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.Externals
             return GetEnd();
         }
 
-        private void Rendering(Color background, DrawSystem draw)
+        private void Rendering(Color background, DrawSystem draw, WorldData world)
         {
             Raylib.ClearBackground(background);
+            var worldToWindow = RaylibShapeRenderer.CreateWorldToWindow(
+                world, new Vector2(Raylib.GetScreenWidth(), Raylib.GetScreenHeight()));
             gameObjectStorage.GetObjectsSafe(gameObjectsCopy);
 
             using var renderingData = draw.EnterRendering(gameObjectsCopy);
@@ -73,58 +74,28 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.Externals
 
                 DrawObjectId objectId = default;
                 DrawStyleId styleId = default;
-                GameObjectTransform.Snapshot objectTransform = default;
+                Matrix3x2 objectToWindow = default;
                 DrawStyle.Snapshot style = default;
 
                 for (int i = 0; i < count; i++)
                 {
                     var newObjectId = layer.ObjectIds[i];
-                    if (newObjectId != objectId)
+                    if (i == 0 || newObjectId != objectId)
                     {
                         objectId = newObjectId;
-                        objectTransform = objectTransforms[objectId];
+                        objectToWindow = RaylibShapeRenderer.CreateObjectMatrix(objectTransforms[objectId]) * worldToWindow;
                     }
 
                     var newStyleId = layer.StyleIds[i];
-                    if (newStyleId != styleId)
+                    if (i == 0 || newStyleId != styleId)
                     {
                         styleId = newStyleId;
                         style = styles[styleId];
                     }
 
-                    Draw(objectTransform, style, layer.Transforms[i], layer.Shapes[i]);
+                    RaylibShapeRenderer.Draw(objectToWindow, style, layer.Transforms[i], layer.Shapes[i]);
                 }
             }
-        }
-
-        private static void Draw(GameObjectTransform.Snapshot objectTransform, DrawStyle.Snapshot style, DrawTransform transform, DrawShape shape)
-        {
-            // 仮描画
-            var transformPosition = objectTransform.WorldPosition + transform.LocalPosition;
-            var position = transformPosition + shape.Position;
-
-            switch (shape.ShapeMode)
-            {
-                case Shared.Entities.Drawer.DrawMode.Circle:
-                    Raylib.DrawCircleV(position, shape.CircleRadius, C(style.FillColor));
-                    break;
-                case Shared.Entities.Drawer.DrawMode.Rect:
-                    Raylib.DrawRectangleV(position - shape.RectSize * 0.5f, shape.RectSize, C(style.FillColor));
-                    break;
-                case Shared.Entities.Drawer.DrawMode.Line:
-                    Raylib.DrawLineEx(position, position + shape.LineVector, 1, C(style.FillColor));
-                    break;
-                default:
-                    break;
-            }
-
-
-            //throw new NotImplementedException();
-        }
-
-        private static Color C(DrawColor drawColor)
-        {
-            return new(drawColor.R, drawColor.G, drawColor.B, drawColor.A);
         }
 
 

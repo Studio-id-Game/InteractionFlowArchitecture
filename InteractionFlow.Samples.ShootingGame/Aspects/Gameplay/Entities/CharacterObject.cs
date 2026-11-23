@@ -3,14 +3,16 @@ using System;
 
 namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Entities
 {
-    public abstract class CharacterObject(GameObjectId objectId) : GameObject(objectId)
+    public abstract class CharacterObject(GameObjectId objectId, int life) : GameObject(objectId)
     {
-        private int life = 3;
         public float DamageReactionTimer { get; private set; }
         public float DestroyReactionTimer { get; private set; }
         public bool IsWaitDamageReaction => DamageReactionTimer > 0f;
         public bool IsWaitDestroyReaction => DestroyReactionTimer > 0f;
-        public int Life => life;
+        public float DamageReactionStep => DamageReactionTimer / DamageReactionTime;
+        public float DestroyReactionStep => DestroyReactionTimer / DestroyReactionTime;
+
+        public int Life { get; protected set; } = life;
 
         public virtual float DamageReactionTime => 1f;
         public virtual float DestroyReactionTime => 1f;
@@ -47,14 +49,14 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Entities
                 return false;
             }
 
-            if (life <= 0)
+            if (Life <= 0)
             {
                 return false;
             }
 
-            life = Math.Max(0, life - count);
+            Life = Math.Max(0, Life - count);
 
-            if (life == 0)
+            if (Life == 0)
             {
                 State = GameObjectLifeTime.Destroy;
                 DestroyReactionTimer = DestroyReactionTime;

@@ -7,7 +7,7 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Entities
     public class PlayerBullet : CharacterObject
     {
         public PlayerBullet(GameObjectId objectId, Player player, Vector2 bulletPosition, int damage)
-            : base(objectId)
+            : base(objectId, 1)
         {
             Player = player;
             Damage = damage;
@@ -24,6 +24,7 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Entities
 
         protected override void OnUpdate(GameObjectUpdateInfo state)
         {
+            base.OnUpdate(state);
             var view = state.World;
             var speed = new Vector2(0, 200);
             Position += speed * view.DeltaSeconds;
@@ -39,27 +40,28 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Entities
         protected override void OnUpdateDraw(IDrawWriter writer, DrawState drawState)
         {
             writer.DrawShape(
-                new("PlayerBullet_A"),
-                new DrawTransform(default, 1, time * 360 * 8),
-                new() { ShapeMode = DrawMode.Rect, BlendMode = DrawMode.Alpha, RectSize = new Vector2(Radius * 0.2f, Radius * 1.8f) }
-            );
-
-            writer.DrawShape(
-                new("PlayerBullet_A"),
-                new DrawTransform(default, 1, -time * 360 * 8),
-                new() { ShapeMode = DrawMode.Rect, BlendMode = DrawMode.Alpha, RectSize = new Vector2(Radius * 0.4f, Radius) }
-            );
-
-            writer.DrawShape(
                 new("PlayerBullet_B"),
                 DrawTransform.Default,
                 new() { ShapeMode = DrawMode.Circle, BlendMode = DrawMode.Additive, CircleRadius = Radius }
             );
+
+            writer.DrawShape(
+                new("PlayerBullet_A"),
+                new DrawTransform(default, 1, time * 360 * 3),
+                new() { ShapeMode = DrawMode.Rect, BlendMode = DrawMode.Alpha, RectSize = new Vector2(Radius * 1f) }
+            );
+
+            writer.DrawShape(
+                new("PlayerBullet_A"),
+                new DrawTransform(default, 1, -time * 360 * 1),
+                new() { ShapeMode = DrawMode.Rect, BlendMode = DrawMode.Alpha, RectSize = new Vector2(Radius * 0.5f) }
+            );
+
         }
 
         protected override void OnCollision(GameObjectCollisionInfo state, GameObject other)
         {
-            if (other is Enemy)
+            if (other is Enemy e && !e.IsWaitDamageReaction)
             {
                 State = GameObjectLifeTime.Remove;
             }

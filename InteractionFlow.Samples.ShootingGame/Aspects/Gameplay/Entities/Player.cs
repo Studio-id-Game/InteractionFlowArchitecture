@@ -5,7 +5,7 @@ using System.Numerics;
 
 namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Entities
 {
-    public class Player(GameObjectId objectId) : CharacterObject(objectId)
+    public class Player(GameObjectId objectId) : CharacterObject(objectId, 10)
     {
         private readonly Vector2[] bulletPositions = [new(5f, 2f), new(-5f, 2f)];
 
@@ -19,6 +19,7 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Entities
 
         protected override void OnUpdate(GameObjectUpdateInfo info)
         {
+            base.OnUpdate(info);
             var world = info.World;
             Position += moveValue * Speed * world.DeltaSeconds;
             Position = world.GetInsideWorldPosition(Position, new Vector2(Radius, Radius));
@@ -58,7 +59,7 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Entities
 
         protected override void OnInitDraw(IDrawWriter writer)
         {
-            writer.SetStyle(new("PlayerBullet_A"), new DrawStyle(new DrawColor(Color.Red, 64)).GetSnapshot());
+            writer.SetStyle(new("PlayerBullet_A"), new DrawStyle(new DrawColor(Color.Red, 32)).GetSnapshot());
             writer.SetStyle(new("PlayerBullet_B"), new DrawStyle(new DrawColor(Color.Yellow, 10)).GetSnapshot());
         }
 

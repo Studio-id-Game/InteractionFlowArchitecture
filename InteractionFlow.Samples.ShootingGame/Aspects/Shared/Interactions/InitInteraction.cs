@@ -22,6 +22,9 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Shared.Interactions
         {
             var player = gameObjectStorage.GetOrCreateSafe(GameObjectId.New(id => new Player(id)));
             player.ThrowIfError();
+
+            gameObjectStorage.GetOrCreateSafe(GameObjectId.New(id => new Enemy(id)));
+
             context
                 .With(player.Value)
                 .With(new Controll())

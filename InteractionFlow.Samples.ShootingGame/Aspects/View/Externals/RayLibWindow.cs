@@ -58,7 +58,7 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.Externals
         private void Rendering(Color background, DrawSystem draw)
         {
             Raylib.ClearBackground(background);
-            gameObjectStorage.GetObjects(gameObjectsCopy);
+            gameObjectStorage.GetObjectsSafe(gameObjectsCopy);
 
             using var renderingData = draw.EnterRendering(gameObjectsCopy);
 

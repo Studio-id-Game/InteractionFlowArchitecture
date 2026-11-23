@@ -15,7 +15,7 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.Interactions
     {
         protected override ValueTask<ReactionEnd> ExecuteCoreAsync(IFlowContext context)
         {
-            var result = window.Open(30, 800, 600, "Interaction Flow - Shooting Game Sample");
+            var result = window.Open(60, 800, 600, "Interaction Flow - Shooting Game Sample");
             return ValueTask.FromResult(result);
         }
     }

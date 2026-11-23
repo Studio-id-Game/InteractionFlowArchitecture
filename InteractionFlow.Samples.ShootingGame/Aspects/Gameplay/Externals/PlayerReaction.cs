@@ -45,7 +45,7 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Externals
 
                 foreach (var bullet in bullets)
                 {
-                    var create = gameObjectStorage.GetOrCreate(bullet).WithoutValue;
+                    var create = gameObjectStorage.GetOrCreateSafe(bullet).WithoutValue;
                     if (create.HasError(out var e)) return e;
                 }
             }

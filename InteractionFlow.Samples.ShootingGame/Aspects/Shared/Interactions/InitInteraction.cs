@@ -20,13 +20,13 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Shared.Interactions
     {
         protected override ValueTask<ReactionEnd> ExecuteCoreAsync(FlowContext context)
         {
-            var player = gameObjectStorage.GetOrCreate(GameObjectId.New(id => new Player(id)));
+            var player = gameObjectStorage.GetOrCreateSafe(GameObjectId.New(id => new Player(id)));
             player.ThrowIfError();
             context
                 .With(player.Value)
                 .With(new Controll())
                 .With(new ControllView())
-                .With(new WorldData() { DeltaSeconds = 1f / 30f, Size = new(200, 200), Pivot = new(0.5f, 0.1f) })
+                .With(new WorldData() { DeltaSeconds = 1f / 60f, Size = new(200, 200), Pivot = new(0.5f, 0.1f) })
                 .With(new DrawSystem());
 
             return ValueTask.FromResult(gameSystemReaction.Init());

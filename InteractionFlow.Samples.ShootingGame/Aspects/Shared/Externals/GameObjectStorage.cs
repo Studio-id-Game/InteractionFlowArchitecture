@@ -3,15 +3,33 @@ using InteractionFlow.Core.ResultAPI.Entities;
 using InteractionFlow.Samples.ShootingGame.Aspects.Shared.Entities;
 using InteractionFlow.Samples.ShootingGame.Aspects.Shared.ExternalPorts;
 using System.Collections.Generic;
+using System.Threading;
 
 namespace InteractionFlow.Samples.ShootingGame.Aspects.Shared.Externals
 {
     public sealed class GameObjectStorage : Storage<GameObjectId, GameObject>, IGameObjectStorage
     {
-        public void GetObjects(List<GameObject> list)
+        private readonly Lock gate = new();
+
+        public Result<GameObject> GetOrCreateSafe(GameObjectId key)
         {
-            list.Clear();
-            list.AddRange(MemoryValues);
+            lock (gate)
+                return base.GetOrCreate(key);
+        }
+
+        public Result RemoveAndDisposeSafe(GameObjectId key)
+        {
+            lock (gate)
+                return base.RemoveAndDispose(key);
+        }
+
+        public void GetObjectsSafe(List<GameObject> list)
+        {
+            lock (gate)
+            {
+                list.Clear();
+                list.AddRange(MemoryValues);
+            }
         }
 
         protected override Result CanRemoveValue(GameObjectId key, GameObject value)

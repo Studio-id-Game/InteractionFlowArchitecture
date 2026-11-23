@@ -4,7 +4,6 @@ using InteractionFlow.Core.Interactions;
 using InteractionFlow.Core.ResultAPI.Entities;
 using InteractionFlow.Samples.ShootingGame.Aspects.Shared.Entities;
 using InteractionFlow.Samples.ShootingGame.Aspects.Shared.Entities.Drawer;
-using InteractionFlow.Samples.ShootingGame.Aspects.Shared.ExternalPorts;
 using InteractionFlow.Samples.ShootingGame.Aspects.View.Entities;
 using InteractionFlow.Samples.ShootingGame.Aspects.View.ExternalPorts;
 using System;
@@ -15,10 +14,9 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.Interactions
     internal sealed class ViewUpdate(
         IExceptionPort<Exception> exceptionPort,
         ICancellationPort cancellationPort,
-        IGameObjectStorage gameObjectStorage,
         IPlayerControllPort playerControll,
         IWindowPort window) :
-        Interaction(exceptionPort, cancellationPort, gameObjectStorage, playerControll, window)
+        Interaction(exceptionPort, cancellationPort, playerControll, window)
     {
         static readonly DrawColor background = new(System.Drawing.Color.LightGray);
 

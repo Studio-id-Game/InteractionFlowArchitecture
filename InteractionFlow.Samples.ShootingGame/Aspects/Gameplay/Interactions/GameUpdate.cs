@@ -5,7 +5,6 @@ using InteractionFlow.Core.ResultAPI.Entities;
 using InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Entities;
 using InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.ExternalPorts;
 using InteractionFlow.Samples.ShootingGame.Aspects.Shared.Entities;
-using InteractionFlow.Samples.ShootingGame.Aspects.Shared.ExternalPorts;
 using System;
 using System.Threading.Tasks;
 
@@ -14,10 +13,9 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Interactions
     internal sealed class GameUpdate(
         IExceptionPort<Exception> exceptionPort,
         ICancellationPort cancellationPort,
-        IGameObjectStorage gameObjectStorage,
         IPlayerReactionPort playerReaction,
         IGameSystemReactionPort gameSystemReaction) :
-        Interaction(exceptionPort, cancellationPort, gameObjectStorage, playerReaction, gameSystemReaction)
+        Interaction(exceptionPort, cancellationPort, playerReaction, gameSystemReaction)
     {
         protected override async ValueTask<ReactionEnd> ExecuteCoreAsync(IFlowContext context)
         {

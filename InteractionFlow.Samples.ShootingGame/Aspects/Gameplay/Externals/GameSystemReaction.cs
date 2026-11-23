@@ -35,7 +35,7 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Externals
         {
             try
             {
-                gameObjectStorage.GetObjects(gameObjectsCopy);
+                gameObjectStorage.GetObjectsSafe(gameObjectsCopy);
                 var result = (updateInfo, collisionInfo).AsResult()
                     .Then(arg =>
                     {
@@ -72,7 +72,7 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Externals
 
                     if (gameObject.IsCompletelyRemoved)
                     {
-                        gameObjectStorage.RemoveAndDispose(gameObject.ObjectId);
+                        gameObjectStorage.RemoveAndDisposeSafe(gameObject.ObjectId);
                     }
                 }
 

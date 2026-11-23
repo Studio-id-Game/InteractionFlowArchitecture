@@ -14,17 +14,20 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Entities
             Position = player.Position + bulletPosition;
         }
 
-        public override float Radius => 2;
+        public override float Radius => 4;
 
         public Player Player { get; }
 
         public int Damage { get; }
+
+        private float time = 0;
 
         protected override void OnUpdate(GameObjectUpdateInfo state)
         {
             var view = state.World;
             var speed = new Vector2(0, 200);
             Position += speed * view.DeltaSeconds;
+            time += state.World.DeltaSeconds;
 
             if (!view.IsInsideWorld(Position, new Vector2(Radius, Radius)))
             {
@@ -32,9 +35,26 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Entities
             }
         }
 
+
         protected override void OnUpdateDraw(IDrawWriter writer, DrawState drawState)
         {
-            writer.DrawShape(new("PlayerBullet"), DrawTransform.Default, new() { ShapeMode = DrawMode.Circle, CircleRadius = Radius });
+            writer.DrawShape(
+                new("PlayerBullet_A"),
+                new DrawTransform(default, 1, time * 360 * 8),
+                new() { ShapeMode = DrawMode.Rect, BlendMode = DrawMode.Alpha, RectSize = new Vector2(Radius * 0.2f, Radius * 1.8f) }
+            );
+
+            writer.DrawShape(
+                new("PlayerBullet_A"),
+                new DrawTransform(default, 1, -time * 360 * 8),
+                new() { ShapeMode = DrawMode.Rect, BlendMode = DrawMode.Alpha, RectSize = new Vector2(Radius * 0.4f, Radius) }
+            );
+
+            writer.DrawShape(
+                new("PlayerBullet_B"),
+                DrawTransform.Default,
+                new() { ShapeMode = DrawMode.Circle, BlendMode = DrawMode.Additive, CircleRadius = Radius }
+            );
         }
 
         protected override void OnCollision(GameObjectCollisionInfo state, GameObject other)

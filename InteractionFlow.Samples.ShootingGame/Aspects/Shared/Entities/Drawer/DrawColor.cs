@@ -25,6 +25,12 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Shared.Entities.Drawer
         {
         }
 
+
+        public DrawColor(Color color, byte alpha)
+        : this(color.R, color.G, color.B, alpha)
+        {
+        }
+
         public readonly DrawColor Outline()
         {
             float r = R;

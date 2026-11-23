@@ -58,7 +58,8 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Entities
 
         protected override void OnInitDraw(IDrawWriter writer)
         {
-            writer.SetStyle(new("PlayerBullet"), new DrawStyle(new DrawColor(Color.OrangeRed)).GetSnapshot());
+            writer.SetStyle(new("PlayerBullet_A"), new DrawStyle(new DrawColor(Color.Red, 64)).GetSnapshot());
+            writer.SetStyle(new("PlayerBullet_B"), new DrawStyle(new DrawColor(Color.Yellow, 10)).GetSnapshot());
         }
 
         protected override void OnUpdateDraw(IDrawWriter writer, DrawState drawState)

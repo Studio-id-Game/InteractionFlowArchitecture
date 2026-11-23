@@ -5,19 +5,19 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Shared.Entities.Drawer
 {
     public class DrawStyle
     {
-        public DrawColor FillColor { get; } = new(Color.SkyBlue);
-        public DrawColor LineColor { get; } = new DrawColor(Color.SkyBlue).Outline();
-        public float LineThickness { get; } = 1;
+        public DrawColor FillColor { get; }
+        public DrawColor LineColor { get; }
+        public float LineThickness { get; }
 
-        public DrawStyle(float lineThickness = 1) : this(new(Color.SkyBlue), lineThickness)
+        public DrawStyle(float lineThickness = 2) : this(new(Color.SkyBlue), lineThickness)
         {
         }
 
-        public DrawStyle(DrawColor fillColor, float lineThickness = 1) : this(fillColor, fillColor.Outline(), lineThickness)
+        public DrawStyle(DrawColor fillColor, float lineThickness = 2) : this(fillColor, fillColor.Outline(), lineThickness)
         {
         }
 
-        public DrawStyle(DrawColor fillColor, DrawColor lineColor, float lineThickness = 1)
+        public DrawStyle(DrawColor fillColor, DrawColor lineColor, float lineThickness = 2)
         {
             FillColor = fillColor;
             LineColor = lineColor;

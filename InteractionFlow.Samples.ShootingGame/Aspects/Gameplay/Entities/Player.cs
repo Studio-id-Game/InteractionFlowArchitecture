@@ -1,5 +1,6 @@
 using InteractionFlow.Samples.ShootingGame.Aspects.Shared.Entities;
 using InteractionFlow.Samples.ShootingGame.Aspects.Shared.Entities.Drawer;
+using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Numerics;
@@ -25,6 +26,10 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Entities
             {
                 CreateBulletIDs(additions);
             }
+            if (info.Controll.Action2)
+            {
+                CreateStressTest(additions);
+            }
         }
 
         private float bulletTime = 0.0f;
@@ -46,6 +51,31 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Entities
             }
 
             bulletTime = LivingTimer.Time;
+        }
+
+        private float stressTime = 0.0f;
+
+        private void CreateStressTest(List<GameObjectId> additions)
+        {
+            if ((LivingTimer.Time - stressTime) < 1f)
+            {
+                return;
+            }
+
+            for (int i = 0; i < 100; i++)
+            {
+                var xr = (float)Random.Shared.NextDouble() - 0.5f;
+                var yr = (float)Random.Shared.NextDouble() - 0.5f;
+                var x = xr * 50;
+                var y = 100 + yr * 50;
+
+                additions.Add(GameObjectId.New<Enemy>(id =>
+                {
+                    return new(id) { Speed = 0.1f, Position = new Vector2(x, y) };
+                }));
+            }
+
+            stressTime = LivingTimer.Time;
         }
 
         protected override void OnInitDraw(IDrawWriter writer)

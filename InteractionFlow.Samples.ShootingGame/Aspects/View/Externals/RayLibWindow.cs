@@ -6,6 +6,7 @@ using InteractionFlow.Samples.ShootingGame.Aspects.Shared.ExternalPorts;
 using InteractionFlow.Samples.ShootingGame.Aspects.View.Entities;
 using InteractionFlow.Samples.ShootingGame.Aspects.View.ExternalPorts;
 using Raylib_cs;
+using System;
 using System.Collections.Generic;
 using System.Numerics;
 
@@ -30,6 +31,7 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.Externals
 
         public ReactionEnd NextFrame(DrawColor background, DrawSystem draw, WorldData world)
         {
+            Console.WriteLine(gameObjectStorage.Count);
             // 描画開始
             Raylib.BeginDrawing();
 

@@ -16,6 +16,8 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.Externals
 
         public Result UpdateControll(Controll controll)
         {
+            Raylib.SetExitKey(KeyboardKey.Null);
+
             Vector2 direction = Vector2.Zero;
 
             if (Raylib.IsKeyDown(KeyboardKey.W)) direction.Y += 1;
@@ -29,7 +31,9 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.Externals
                 action1: Raylib.IsKeyDown(KeyboardKey.Space),
                 action2: Raylib.IsKeyDown(KeyboardKey.Enter),
                 menu: Raylib.IsKeyDown(KeyboardKey.Escape),
-                exit: Raylib.IsKeyDown(KeyboardKey.LeftControl) && Raylib.IsKeyDown(KeyboardKey.C)
+                exit:
+                    Raylib.WindowShouldClose() ||
+                    Raylib.IsKeyPressedRepeat(KeyboardKey.Escape)
             );
 
             return Result.Success;

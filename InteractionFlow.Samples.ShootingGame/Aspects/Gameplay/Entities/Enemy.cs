@@ -1,5 +1,6 @@
 using InteractionFlow.Samples.ShootingGame.Aspects.Shared.Entities;
 using InteractionFlow.Samples.ShootingGame.Aspects.Shared.Entities.Drawer;
+using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Numerics;
@@ -8,18 +9,16 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Entities
 {
     public class Enemy : CharacterObject
     {
-        const int MaxLife = 5;
-
-        public override float Radius => 5;
+        public override float HitRadius => 5;
 
         public float Speed { get; init; } = 50;
 
-        public override float DamageReactionTime => 0.1f;
-
-
-        public Enemy(GameObjectId objectId) : base(objectId, MaxLife)
+        public Enemy(GameObjectId objectId) : base(objectId, 20)
         {
-            Transform.WorldPosition = new Vector2(0, 170);
+            var x = ((float)Random.Shared.NextDouble() - 0.5f) * 100f;
+            Transform.WorldPosition = new Vector2(x, 220);
+            LivingTimer.MaxTime = 15f;
+            DestroyingTimer.MaxTime = 1f;
         }
 
         protected override void OnUpdate(GameObjectUpdateInfo info, List<GameObjectId> additions)
@@ -27,12 +26,17 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Entities
             base.OnUpdate(info, additions);
             var world = info.World;
             Position = Position with { Y = Position.Y - Speed * world.DeltaSeconds };
+        }
 
-            if (!world.IsInsideWorld(Position, new Vector2(Radius, Radius)))
+        bool createdNew = false;
+
+        protected override void OnDestroy(GameObjectUpdateInfo info, List<GameObjectId> additions)
+        {
+            if (!createdNew)
             {
-                State = GameObjectLifeTime.Remove;
+                additions.Add(GameObjectId.New(id => new Enemy(id)));
+                createdNew = true;
             }
-
         }
 
         protected override void OnInitDraw(IDrawWriter writer)
@@ -46,24 +50,22 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Entities
         {
             DrawStyleId styleId;
 
-            if (IsWaitDestroyReaction || drawState.CurrentState == GameObjectLifeTime.Destroy)
+            if (DestroyingTimer.IsRunning || drawState.CurrentState == GameObjectLifeTime.Destroy)
             {
                 styleId = new("Enemy_Destroy");
-                writer.DrawShape(styleId, DrawTransform.Default, new() { ShapeMode = DrawMode.Circle, CircleRadius = Radius * DestroyReactionStep });
+                writer.DrawShape(styleId, DrawTransform.Default, new() { ShapeMode = DrawMode.Circle, CircleRadius = HitRadius * (1f - DestroyingTimer.Step) });
             }
-            else if (IsWaitDamageReaction)
+            else if (DamagingTimer.IsRunning)
             {
                 styleId = new("Enemy_Damage");
-                writer.DrawShape(styleId, DrawTransform.Default, new() { ShapeMode = DrawMode.Circle, CircleRadius = Radius });
-                if (IsWaitDamageReaction)
-                {
-                    writer.DrawShape(new("Enemy_Destroy"), DrawTransform.Default, new() { ShapeMode = DrawMode.Circle, CircleRadius = Radius * DamageReactionStep * (MaxLife - Life) / MaxLife });
-                }
+                writer.DrawShape(styleId, DrawTransform.Default, new() { ShapeMode = DrawMode.Circle, CircleRadius = HitRadius });
+                writer.DrawShape(new("Enemy_Destroy"), DrawTransform.Default, new() { ShapeMode = DrawMode.Circle, CircleRadius = HitRadius * (1f - DamagingTimer.Step) * (1f - LifeStep) });
+
             }
             else
             {
                 styleId = new("Enemy");
-                writer.DrawShape(styleId, DrawTransform.Default, new() { ShapeMode = DrawMode.Circle, CircleRadius = Radius });
+                writer.DrawShape(styleId, DrawTransform.Default, new() { ShapeMode = DrawMode.Circle, CircleRadius = HitRadius });
             }
 
         }
@@ -74,10 +76,6 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Entities
             {
                 case Player:
                     GetDamage(1);
-                    break;
-
-                case PlayerBullet playerBullet:
-                    GetDamage(playerBullet.Damage);
                     break;
             }
         }

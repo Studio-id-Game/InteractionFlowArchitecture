@@ -7,64 +7,87 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Entities
 {
     public class PlayerBullet : CharacterObject
     {
+        private bool shouldDestroy;
+        private bool hitEnemy;
+        float drawScale = 1f;
+
         public PlayerBullet(GameObjectId objectId, Player player, Vector2 position, int damage)
             : base(objectId, 1)
         {
             Player = player;
-            Damage = damage;
+            Power = damage;
             Position = position;
+            DestroyingTimer.MaxTime = 0.5f;
         }
 
-        public override float Radius => 4;
+        public override float HitRadius => 4;
 
         public Player Player { get; }
 
-        public int Damage { get; }
+        public int Power { get; }
 
-        private float time = 0;
+        public override bool ShouldDestroy => shouldDestroy;
 
         protected override void OnUpdate(GameObjectUpdateInfo state, List<GameObjectId> additions)
         {
             base.OnUpdate(state, additions);
             var view = state.World;
             var speed = new Vector2(0, 200);
-            Position += speed * view.DeltaSeconds;
-            time += state.World.DeltaSeconds;
 
-            if (!view.IsInsideWorld(Position, new Vector2(Radius, Radius)))
+            Position += speed * view.DeltaSeconds;
+
+            if (!view.IsInsideWorld(Position, new Vector2(HitRadius, HitRadius)))
             {
-                State = GameObjectLifeTime.Remove;
+                shouldDestroy = true;
+            }
+
+        }
+
+        protected override void OnDestroy(GameObjectUpdateInfo info, List<GameObjectId> additions)
+        {
+            base.OnDestroy(info, additions);
+            if (hitEnemy)
+            {
+                drawScale += 0.1f;
             }
         }
 
-
         protected override void OnUpdateDraw(IDrawWriter writer, DrawState drawState)
         {
+            var time = LivingTimer.Time + DestroyingTimer.Time;
             writer.DrawShape(
                 new("PlayerBullet_B"),
-                DrawTransform.Default,
-                new() { ShapeMode = DrawMode.Circle, BlendMode = DrawMode.Additive, CircleRadius = Radius }
+                new DrawTransform(default, drawScale, 0),
+                new() { ShapeMode = DrawMode.Circle, BlendMode = DrawMode.Additive, CircleRadius = HitRadius }
             );
 
             writer.DrawShape(
                 new("PlayerBullet_A"),
-                new DrawTransform(default, 1, time * 360 * 3),
-                new() { ShapeMode = DrawMode.Rect, BlendMode = DrawMode.Alpha, RectSize = new Vector2(Radius * 1f) }
+                new DrawTransform(default, drawScale, time * 360 * 3),
+                new() { ShapeMode = DrawMode.Rect, BlendMode = DrawMode.Alpha, RectSize = new Vector2(HitRadius * 1f) }
             );
 
             writer.DrawShape(
                 new("PlayerBullet_A"),
-                new DrawTransform(default, 1, -time * 360 * 1),
-                new() { ShapeMode = DrawMode.Rect, BlendMode = DrawMode.Alpha, RectSize = new Vector2(Radius * 0.5f) }
+                new DrawTransform(default, drawScale, -time * 360 * 1),
+                new() { ShapeMode = DrawMode.Rect, BlendMode = DrawMode.Alpha, RectSize = new Vector2(HitRadius * 0.5f) }
             );
 
         }
 
         protected override void OnCollision(GameObjectCollisionInfo state, GameObject other)
         {
-            if (other is Enemy e && !e.IsWaitDamageReaction)
+            if (hitEnemy) return;
+
+            switch (other)
             {
-                State = GameObjectLifeTime.Remove;
+                case Enemy e:
+                    if (SendDamage(Power, e))
+                    {
+                        shouldDestroy = true;
+                        hitEnemy = true;
+                    }
+                    break;
             }
         }
     }

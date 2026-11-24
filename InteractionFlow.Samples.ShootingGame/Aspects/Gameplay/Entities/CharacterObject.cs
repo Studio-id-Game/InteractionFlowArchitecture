@@ -6,46 +6,33 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Entities
 {
     public abstract class CharacterObject(GameObjectId objectId, int life) : GameObject(objectId)
     {
-        public float DamageReactionTimer { get; private set; }
-        public float DestroyReactionTimer { get; private set; }
-        public bool IsWaitDamageReaction => DamageReactionTimer > 0f;
-        public bool IsWaitDestroyReaction => DestroyReactionTimer > 0f;
-        public float DamageReactionStep => DamageReactionTimer / DamageReactionTime;
-        public float DestroyReactionStep => DestroyReactionTimer / DestroyReactionTime;
+        public int MaxLife { get; protected set; } = life;
 
         public int Life { get; protected set; } = life;
 
-        public virtual float DamageReactionTime => 1f;
-        public virtual float DestroyReactionTime => 1f;
+        public float LifeStep => (float)Life / MaxLife;
+
+        public ObjectTimer DamagingTimer { get; } = new() { MaxTime = 0.01f };
+
+        public override bool ShouldDestroy => Life == 0;
 
         protected override void OnUpdate(GameObjectUpdateInfo info, List<GameObjectId> additions)
         {
-            if (IsWaitDamageReaction)
+            var deltaSeconds = info.World.DeltaSeconds;
+            if (DamagingTimer.IsRunning)
             {
-                DamageReactionTimer -= info.World.DeltaSeconds;
-            }
-            else
-            {
-                DamageReactionTimer = 0f;
-            }
-        }
+                DamagingTimer.Update(deltaSeconds);
 
-        protected override void OnDestroy(GameObjectUpdateInfo info, List<GameObjectId> additions)
-        {
-            if (IsWaitDestroyReaction)
-            {
-                DestroyReactionTimer -= info.World.DeltaSeconds;
-            }
-            else
-            {
-                DestroyReactionTimer = 0f;
-                State = GameObjectLifeTime.Remove;
+                if (DamagingTimer.IsEnd)
+                {
+                    DamagingTimer.Reset();
+                }
             }
         }
 
         protected bool GetDamage(int count)
         {
-            if (IsWaitDamageReaction)
+            if (DamagingTimer.IsRunning)
             {
                 return false;
             }
@@ -57,17 +44,17 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Entities
 
             Life = Math.Max(0, Life - count);
 
-            if (Life == 0)
+            if (Life > 0)
             {
-                State = GameObjectLifeTime.Destroy;
-                DestroyReactionTimer = DestroyReactionTime;
-            }
-            else
-            {
-                DamageReactionTimer = DamageReactionTime;
+                DamagingTimer.Update(float.Epsilon);
             }
 
             return true;
+        }
+
+        protected static bool SendDamage(int count, CharacterObject other)
+        {
+            return other.GetDamage(count);
         }
     }
 }

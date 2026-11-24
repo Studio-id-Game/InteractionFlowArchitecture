@@ -251,7 +251,7 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
 
         private sealed class Probe(GameObjectId id) : GameObject(id)
         {
-            public override float Radius => 1;
+            public override float HitRadius => 1;
             public Action<GameObjectUpdateInfo, List<GameObjectId>>? Updating { get; set; }
             public Action<GameObject>? Colliding { get; set; }
             public Action<List<GameObjectId>>? Creating { get; set; }

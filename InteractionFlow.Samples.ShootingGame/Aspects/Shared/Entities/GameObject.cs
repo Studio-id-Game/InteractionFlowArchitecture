@@ -5,21 +5,21 @@ using System.Threading;
 
 namespace InteractionFlow.Samples.ShootingGame.Aspects.Shared.Entities
 {
-    public readonly record struct DrawState(bool Init, GameObjectLifeTime PreviousState, GameObjectLifeTime CurrentState)
-    {
-        public bool OnChangeEvent => PreviousState != CurrentState;
-        public bool OnLiving => CurrentState == GameObjectLifeTime.Living;
-        public bool OnDestroy => CurrentState == GameObjectLifeTime.Destroy;
-        public bool OnRemove => CurrentState == GameObjectLifeTime.Remove;
-    }
-
     public abstract class GameObject(GameObjectId objectId)
     {
         private readonly Lock stateGate = new();
         private GameObjectLifeTime state = GameObjectLifeTime.Awaik;
         private DrawState drawState = new(true, GameObjectLifeTime.Awaik, GameObjectLifeTime.Awaik);
 
+        public GameObjectId ObjectId { get; } = objectId;
+
         public GameObjectTransform Transform { get; } = new() { ObjectId = objectId };
+
+        public abstract float HitRadius { get; }
+
+        public ObjectTimer LivingTimer { get; } = new() { MaxTime = -1f };
+
+        public ObjectTimer DestroyingTimer { get; } = new();
 
         public Vector2 Position
         {
@@ -46,7 +46,7 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Shared.Entities
                 lock (stateGate)
                     return state;
             }
-            protected set
+            private set
             {
                 lock (stateGate)
                     state = value;
@@ -61,8 +61,6 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Shared.Entities
                     return drawState;
             }
         }
-        public GameObjectId ObjectId { get; } = objectId;
-        public abstract float Radius { get; }
 
         public bool IsCompletelyRemoved
         {
@@ -72,6 +70,10 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Shared.Entities
                     return state == GameObjectLifeTime.Removed && drawState.CurrentState == GameObjectLifeTime.Removed;
             }
         }
+
+        public virtual bool ShouldDestroy => false;
+
+        public virtual bool ShouldRemove => false;
 
         protected virtual void OnCreate(GameObjectUpdateInfo info, List<GameObjectId> additions)
         {
@@ -86,6 +88,7 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Shared.Entities
         }
 
         protected abstract void OnCollision(GameObjectCollisionInfo info, GameObject other);
+
         protected abstract void OnUpdate(GameObjectUpdateInfo info, List<GameObjectId> additions);
 
         protected virtual void OnInitDraw(IDrawWriter writer)
@@ -162,6 +165,7 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Shared.Entities
         // additions is a frame-owned append-only output; callbacks must not clear or retain it.
         public void Update(GameObjectUpdateInfo info, List<GameObjectId> additions)
         {
+            var deltaSeconds = info.World.DeltaSeconds;
             switch (State)
             {
                 case GameObjectLifeTime.Awaik:
@@ -171,9 +175,23 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Shared.Entities
                     break;
                 case GameObjectLifeTime.Living:
                     OnUpdate(info, additions);
+                    LivingTimer.Update(deltaSeconds);
+                    if (LivingTimer.IsEnd || ShouldDestroy)
+                    {
+                        State = GameObjectLifeTime.Destroy;
+                    }
+                    else if (ShouldRemove)
+                    {
+                        State = GameObjectLifeTime.Remove;
+                    }
                     break;
                 case GameObjectLifeTime.Destroy:
                     OnDestroy(info, additions);
+                    DestroyingTimer.Update(deltaSeconds);
+                    if (DestroyingTimer.IsEnd || ShouldRemove)
+                    {
+                        State = GameObjectLifeTime.Remove;
+                    }
                     break;
                 case GameObjectLifeTime.Remove:
                     OnRemove(info, additions);
@@ -185,7 +203,7 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Shared.Entities
         public static void Collision(GameObjectCollisionInfo info, GameObject go1, GameObject go2)
         {
             var def = go1.Position - go2.Position;
-            var rad = go1.Radius + go2.Radius;
+            var rad = go1.HitRadius + go2.HitRadius;
             if (def.LengthSquared() < rad * rad)
             {
                 go1.OnCollision(info, go2);

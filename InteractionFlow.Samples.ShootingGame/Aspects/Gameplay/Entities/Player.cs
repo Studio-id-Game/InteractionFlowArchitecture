@@ -10,19 +10,16 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Entities
     {
         private readonly Vector2[] bulletPositions = [new(5f, 2f), new(-5f, 2f)];
 
-        public override float Radius => 5;
+        public override float HitRadius => 5;
 
         public Vector2 Speed { get; set; } = new(100, 100);
-
-        private float time = 0.0f;
 
         protected override void OnUpdate(GameObjectUpdateInfo info, List<GameObjectId> additions)
         {
             base.OnUpdate(info, additions);
             var world = info.World;
             Position += info.Controll.Move * Speed * world.DeltaSeconds;
-            Position = world.GetInsideWorldPosition(Position, new Vector2(Radius, Radius));
-            time += info.World.DeltaSeconds;
+            Position = world.GetInsideWorldPosition(Position, new Vector2(HitRadius, HitRadius));
 
             if (info.Controll.Action1)
             {
@@ -34,7 +31,7 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Entities
 
         private void CreateBulletIDs(List<GameObjectId> additions)
         {
-            if ((time - bulletTime) < 0.1f)
+            if ((LivingTimer.Time - bulletTime) < 0.1f)
             {
                 return;
             }
@@ -48,8 +45,7 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Entities
                 }));
             }
 
-            bulletTime = time;
-
+            bulletTime = LivingTimer.Time;
         }
 
         protected override void OnInitDraw(IDrawWriter writer)
@@ -60,14 +56,16 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Entities
 
         protected override void OnUpdateDraw(IDrawWriter writer, DrawState drawState)
         {
-            writer.DrawShape(DrawStyleId.Default, DrawTransform.Default, new() { ShapeMode = DrawMode.Circle, CircleRadius = Radius });
+            writer.DrawShape(DrawStyleId.Default, DrawTransform.Default, new() { ShapeMode = DrawMode.Circle, CircleRadius = HitRadius });
         }
 
         protected override void OnCollision(GameObjectCollisionInfo info, GameObject other)
         {
-            if (other is Enemy)
+            switch (other)
             {
-                GetDamage(1);
+                case Enemy:
+                    GetDamage(1);
+                    break;
             }
         }
     }

@@ -6,6 +6,7 @@ using InteractionFlow.Samples.ShootingGame.Aspects.Shared.Entities;
 using InteractionFlow.Samples.ShootingGame.Aspects.Shared.ExternalPorts;
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 
 namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Externals
 {
@@ -33,8 +34,11 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Externals
             return GetEnd();
         }
 
-        public ReactionEnd Update(GameObjectUpdateInfo updateInfo, GameObjectCollisionInfo collisionInfo)
+        public ReactionEnd Update(GameObjectUpdateInfo updateInfo, GameObjectCollisionInfo collisionInfo, PerformanceData performance)
         {
+            TimeSpan objectUpdateTime = default;
+            TimeSpan collisionTime = default;
+            TimeSpan objectRegistrationTime = default;
             try
             {
                 additions.Clear();
@@ -43,14 +47,41 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Externals
                     .Then(arg =>
                     {
                         (updateInfo, collisionInfo) = arg;
-                        return UpdateObjects(updateInfo).WithValue(arg);
+                        var started = Stopwatch.GetTimestamp();
+                        try
+                        {
+                            return UpdateObjects(updateInfo).WithValue(arg);
+                        }
+                        finally
+                        {
+                            objectUpdateTime = Stopwatch.GetElapsedTime(started);
+                        }
                     })
                     .Then(arg =>
                     {
                         (updateInfo, collisionInfo) = arg;
-                        return UpdateCollision(collisionInfo).WithValue(arg);
+                        var started = Stopwatch.GetTimestamp();
+                        try
+                        {
+                            return UpdateCollision(collisionInfo).WithValue(arg);
+                        }
+                        finally
+                        {
+                            collisionTime = Stopwatch.GetElapsedTime(started);
+                        }
                     })
-                    .Then(_ => AddObjects());
+                    .Then(_ =>
+                    {
+                        var started = Stopwatch.GetTimestamp();
+                        try
+                        {
+                            return AddObjects();
+                        }
+                        finally
+                        {
+                            objectRegistrationTime = Stopwatch.GetElapsedTime(started);
+                        }
+                    });
 
                 return GetEnd(result);
             }
@@ -61,6 +92,7 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Externals
             finally
             {
                 additions.Clear();
+                performance.SetGameProcessingTimes(objectUpdateTime, collisionTime, objectRegistrationTime);
             }
 
 

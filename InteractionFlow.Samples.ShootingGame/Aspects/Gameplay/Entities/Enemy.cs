@@ -64,19 +64,38 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Entities
             if (DestroyingTimer.IsRunning || drawState.CurrentState == GameObjectLifeTime.Destroy)
             {
                 styleId = new("Enemy_Destroy");
-                writer.DrawShape(styleId, DrawTransform.Default, new() { ShapeMode = DrawMode.Circle, CircleRadius = HitRadius * (1f - DestroyingTimer.Step) });
+                var t = 3 * (float)Math.Pow(1f - DestroyingTimer.Step, 4);
+                writer.DrawShape(styleId, DrawTransform.Default, new()
+                {
+                    ShapeMode = DrawMode.Circle,
+                    BlendMode = DrawMode.Additive,
+                    CircleRadius = (float)(HitRadius * t)
+                });
             }
             else if (DamagingTimer.IsRunning)
             {
                 styleId = new("Enemy_Damage");
-                writer.DrawShape(styleId, DrawTransform.Default, new() { ShapeMode = DrawMode.Circle, CircleRadius = HitRadius });
-                writer.DrawShape(new("Enemy_Destroy"), DrawTransform.Default, new() { ShapeMode = DrawMode.Circle, CircleRadius = HitRadius * (1f - DamagingTimer.Step) * (1f - LifeStep) });
+                writer.DrawShape(styleId, DrawTransform.Default, new()
+                {
+                    ShapeMode = DrawMode.Circle,
+                    CircleRadius = HitRadius
+                });
 
+                var t = (1f - DamagingTimer.Step) * (1f - LifeStep);
+                writer.DrawShape(new("Enemy_Destroy"), DrawTransform.Default, new()
+                {
+                    ShapeMode = DrawMode.Circle,
+                    CircleRadius = HitRadius * t
+                });
             }
             else
             {
                 styleId = new("Enemy");
-                writer.DrawShape(styleId, DrawTransform.Default, new() { ShapeMode = DrawMode.Circle, CircleRadius = HitRadius });
+                writer.DrawShape(styleId, DrawTransform.Default, new()
+                {
+                    ShapeMode = DrawMode.Circle,
+                    CircleRadius = HitRadius
+                });
             }
 
         }

@@ -159,7 +159,7 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
                 throw new InvalidOperationException("Update failed.");
             }));
 
-            var end = system.Update(info, new GameObjectCollisionInfo(world));
+            var end = system.Update(info, new GameObjectCollisionInfo(world), new PerformanceData());
             Assert.True(end.HasException);
             Assert.False(created);
             parent.Updating = (_, additions) => Assert.Empty(additions);
@@ -241,7 +241,7 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
         private static void RunFrame(GameSystemReaction system, GameObjectUpdateInfo info)
         {
             info.UpdateControll();
-            var end = system.Update(info, new GameObjectCollisionInfo(info.World));
+            var end = system.Update(info, new GameObjectCollisionInfo(info.World), new PerformanceData());
             Assert.False(end.HasException, end.Exception?.ToString());
         }
 

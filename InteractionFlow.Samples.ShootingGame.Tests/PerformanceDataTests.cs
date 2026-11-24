@@ -62,6 +62,7 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
                 _ => throw new InvalidOperationException("Expected update failure.")));
             storage.GetOrCreateSafe(id).ThrowIfError();
             var performance = new PerformanceData();
+            performance.SetGameProcessingTimes(TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
             var view = new ControllView();
             using var context = new FlowContext().With(world).With(new Controll()).With(view).With(performance);
 
@@ -71,7 +72,44 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
             Assert.True(end.HasException);
             Assert.Equal(1, performance.GetSnapshot().GameObjectCount);
             Assert.True(performance.GetSnapshot().GameFrameTime > TimeSpan.Zero);
+            Assert.True(performance.GetSnapshot().ObjectUpdateTime > TimeSpan.Zero);
+            Assert.Equal(TimeSpan.Zero, performance.GetSnapshot().CollisionTime);
+            Assert.Equal(TimeSpan.Zero, performance.GetSnapshot().ObjectRegistrationTime);
             Assert.True(view.Read().Close);
+        }
+
+        [Fact]
+        public void GameSystemMeasuresEachProcessingStageAndSnapshotAddsThem()
+        {
+            using var storage = new GameObjectStorage();
+            var performance = new PerformanceData();
+            var childId = GameObjectId.New<FrameProbe>(id =>
+            {
+                Thread.Sleep(30);
+                return new FrameProbe(id, null);
+            });
+            var parentId = GameObjectId.New<FrameProbe>(id => new FrameProbe(id, additions =>
+            {
+                Thread.Sleep(30);
+                additions.Add(childId);
+            }, () => Thread.Sleep(30)));
+            storage.GetOrCreateSafe(parentId).ThrowIfError();
+            var otherId = GameObjectId.New<FrameProbe>(id => new FrameProbe(id, null));
+            storage.GetOrCreateSafe(otherId).ThrowIfError();
+            var info = new GameObjectUpdateInfo(world, new Controll());
+            var system = new GameSystemReaction(storage);
+
+            var end = system.Update(info, new GameObjectCollisionInfo(world), performance);
+
+            Assert.False(end.HasException, end.Exception?.ToString());
+            var snapshot = performance.GetSnapshot();
+            Assert.True(snapshot.ObjectUpdateTime >= TimeSpan.FromMilliseconds(10));
+            Assert.True(snapshot.CollisionTime >= TimeSpan.FromMilliseconds(10));
+            Assert.True(snapshot.ObjectRegistrationTime >= TimeSpan.FromMilliseconds(10));
+            var sum = snapshot.Add(snapshot);
+            Assert.Equal(snapshot.ObjectUpdateTime * 2, sum.ObjectUpdateTime);
+            Assert.Equal(snapshot.CollisionTime * 2, sum.CollisionTime);
+            Assert.Equal(snapshot.ObjectRegistrationTime * 2, sum.ObjectRegistrationTime);
         }
 
         [Fact]
@@ -111,11 +149,11 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
                 new GameExit(exceptions, cancellation, system));
         }
 
-        private sealed class FrameProbe(GameObjectId id, Action<List<GameObjectId>>? update) : GameObject(id)
+        private sealed class FrameProbe(GameObjectId id, Action<List<GameObjectId>>? update, Action? collision = null) : GameObject(id)
         {
             public override float HitRadius => 1;
             protected override void OnUpdate(GameObjectUpdateInfo info, List<GameObjectId> additions) => update?.Invoke(additions);
-            protected override void OnCollision(GameObjectCollisionInfo info, GameObject other) { }
+            protected override void OnCollision(GameObjectCollisionInfo info, GameObject other) => collision?.Invoke();
         }
 
         private sealed class TimedWindow(ControllView view) : Reaction(), IWindowPort
@@ -123,7 +161,7 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
             public bool Closed { get; private set; }
             public override void ForceResetMemoryState() { }
             public ReactionEnd Open(int targetFPS, int width, int height, string name) => GetEnd();
-            public ReactionEnd NextFrame(DrawColor background, DrawSystem draw, WorldData world)
+            public ReactionEnd NextFrame(DrawColor background, DrawSystem draw, WorldData world, PerformanceData performanceData)
             {
                 Thread.Sleep(30);
                 view.Write(true);

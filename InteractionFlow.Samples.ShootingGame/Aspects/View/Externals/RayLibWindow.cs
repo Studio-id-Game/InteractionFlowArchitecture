@@ -28,16 +28,22 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.Externals
 
                 if (performanceTextUpdateTime <= 0f)
                 {
+                    var n = performanceDataCache.GameObjectCount;
                     var v = performanceDataCache.ViewFrameTime / performanceDataCount;
                     var g = performanceDataCache.GameFrameTime / performanceDataCount;
-                    var n = performanceDataCache.GameObjectCount;
+                    var u = performanceDataCache.ObjectUpdateTime / performanceDataCount;
+                    var r = performanceDataCache.ObjectRegistrationTime / performanceDataCount;
+                    var c = performanceDataCache.CollisionTime / performanceDataCount;
 
                     Clear();
 
                     performanceText =
-                        $"Game: {g.TotalSeconds / world.DeltaSeconds:0.00}\n" +
+                        $"Objects: {n:0000}\n" +
                         $"View: {v.TotalSeconds / world.DeltaSeconds:0.00}\n" +
-                        $"Objects: {n:0000}";
+                        $"Game: {g.TotalSeconds / world.DeltaSeconds:0.00}\n" +
+                        $"Update: {u.TotalSeconds / world.DeltaSeconds:0.00}\n" +
+                        $"Registration: {r.TotalSeconds / world.DeltaSeconds:0.00}\n" +
+                        $"Collision: {c.TotalSeconds / world.DeltaSeconds:0.00}\n";
                 }
 
                 return performanceText;
@@ -74,12 +80,14 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.Externals
             // 描画開始
             Raylib.BeginDrawing();
 
-            var performanceText = performanceChecker.Update(world, performanceData);
 
             try
             {
                 Rendering(RaylibShapeRenderer.ToColor(background), draw, world);
+#if DEBUG
+                var performanceText = performanceChecker.Update(world, performanceData);
                 Raylib.DrawText(performanceText, 5, 5, 18, Color.Black);
+#endif
             }
             finally
             {

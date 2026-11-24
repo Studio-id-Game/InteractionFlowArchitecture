@@ -24,7 +24,7 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Interactions
             var collisionInfo = context.GetRequired<GameObjectCollisionInfo>();
             var performance = context.GetRequired<PerformanceData>();
 
-            var end = gameSystemReaction.Update(updateInfo, collisionInfo);
+            var end = gameSystemReaction.Update(updateInfo, collisionInfo, performance);
             performance.SetGameObjectCount(gameObjectStorage.GetCountSafe());
 
             try

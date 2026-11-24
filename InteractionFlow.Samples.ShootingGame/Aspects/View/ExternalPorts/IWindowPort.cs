@@ -10,7 +10,7 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.ExternalPorts
     {
         ReactionEnd Open(int targetFPS, int windowWidth, int windowHeight, string windowName);
 
-        ReactionEnd NextFrame(DrawColor background, DrawSystem draw, WorldData world);
+        ReactionEnd NextFrame(DrawColor background, DrawSystem draw, WorldData world, PerformanceData performanceData);
 
         ReactionEnd Close(DrawSystem draw);
     }

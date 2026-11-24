@@ -25,10 +25,14 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Shared.Interactions
 
             gameObjectStorage.GetOrCreateSafe(GameObjectId.New(id => new Enemy(id)));
 
+            var performance = new PerformanceData();
+            performance.SetGameObjectCount(gameObjectStorage.GetCountSafe());
+
             context
                 .With(player.Value)
                 .With(new Controll())
                 .With(new ControllView())
+                .With(performance)
                 .With(new WorldData() { DeltaSeconds = 1f / 60f, Size = new(200, 200), Pivot = new(0.5f, 0.1f) })
                 .With(new DrawSystem());
 

@@ -205,11 +205,11 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
             var system = new GameSystemReaction(storage);
             var exceptions = new ConsoleExceptionHandling();
             var cancellation = new ConsoleCancellationHandling();
-            var loop = new GameLoop(new GameUpdate(exceptions, cancellation, system),
+            var loop = new GameLoop(new GameUpdate(exceptions, cancellation, system, storage),
                 new GameExit(exceptions, cancellation, system));
             var input = new Controll();
             var view = new ControllView();
-            using var context = new FlowContext().With(world).With(input).With(view);
+            using var context = new FlowContext().With(world).With(input).With(view).With(new PerformanceData());
             input.Write(default, false, false, false, true);
 
             var end = await loop.ExecuteAsync(context).WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
@@ -230,6 +230,7 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
             using var context = new FlowContext();
             var initialized = await init.ExecuteAsync(context);
             Assert.False(initialized.HasException, initialized.Exception?.ToString());
+            Assert.Equal(2, context.GetRequired<PerformanceData>().GetSnapshot().GameObjectCount);
             context.GetRequired<Controll>().Write(default, false, false, false, true);
 
             var end = await game.ExecuteAsync(context).WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);

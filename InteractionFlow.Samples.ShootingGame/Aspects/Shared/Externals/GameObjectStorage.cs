@@ -11,6 +11,12 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Shared.Externals
     {
         private readonly Lock gate = new();
 
+        public int GetCountSafe()
+        {
+            lock (gate)
+                return Count;
+        }
+
         public Result<GameObject> GetOrCreateSafe(GameObjectId key)
         {
             lock (gate)

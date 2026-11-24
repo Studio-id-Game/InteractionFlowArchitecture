@@ -16,9 +16,12 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.Interactions
     {
         protected override ValueTask<ReactionEnd> ExecuteCoreAsync(IFlowContext context)
         {
-            const int view_size = 3;
+            const int ViewScale = 3;
             var world = context.GetRequired<WorldData>();
-            var result = window.Open((int)(1f / world.DeltaSeconds), view_size * (int)world.Size.X, view_size * (int)world.Size.Y, "Interaction Flow - Shooting Game Sample");
+            var (X, Y) = (ViewScale * (int)world.Size.X, ViewScale * (int)world.Size.Y);
+            var targetFps = (int)(1f / world.DeltaSeconds);
+            Console.WriteLine("\ntargetFPS:" + targetFps);
+            var result = window.Open(targetFps, X, Y, "Interaction Flow - Shooting Game Sample");
             return ValueTask.FromResult(result);
         }
     }

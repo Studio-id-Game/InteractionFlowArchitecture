@@ -2,6 +2,7 @@ using InteractionFlow.Core.Entities.Contexts;
 using InteractionFlow.Core.SystemFlows;
 using InteractionFlow.Samples.ShootingGame.Aspects.Shared.Entities;
 using InteractionFlow.Samples.ShootingGame.Aspects.View.Interactions;
+using System.Diagnostics;
 using System.Threading.Tasks;
 
 namespace InteractionFlow.Samples.ShootingGame.Aspects.View.SystemFlows
@@ -35,6 +36,7 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.SystemFlows
 
         private async Task<InteractionEnd> RunAsync(IFlowContext context, ControllView controllView)
         {
+            var performance = context.GetRequired<PerformanceData>();
             var end = await open.ExecuteAsync(context);
 
             if (end.HasException)
@@ -44,8 +46,10 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.SystemFlows
 
             while (true)
             {
+                var frameStarted = Stopwatch.GetTimestamp();
                 end = await update.ExecuteAsync(context);
                 var controllData = controllView.Read();
+                performance.SetViewFrameTime(Stopwatch.GetElapsedTime(frameStarted));
                 if (controllData.Close || end.HasException)
                 {
                     return end;

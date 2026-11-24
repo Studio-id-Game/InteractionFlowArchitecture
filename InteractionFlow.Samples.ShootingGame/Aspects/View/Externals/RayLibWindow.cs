@@ -6,7 +6,6 @@ using InteractionFlow.Samples.ShootingGame.Aspects.Shared.ExternalPorts;
 using InteractionFlow.Samples.ShootingGame.Aspects.View.Entities;
 using InteractionFlow.Samples.ShootingGame.Aspects.View.ExternalPorts;
 using Raylib_cs;
-using System;
 using System.Collections.Generic;
 using System.Numerics;
 
@@ -14,11 +13,52 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.Externals
 {
     public sealed class RayLibWindow(IGameObjectStorage gameObjectStorage) : Reaction(gameObjectStorage), IWindowPort
     {
+        private class PerformanceChecker
+        {
+            private PerformanceData.Snapshot performanceDataCache = default;
+            private int performanceDataCount = 0;
+            private float performanceTextUpdateTime = 1f;
+            private string performanceText = string.Empty;
+
+            public string Update(WorldData world, PerformanceData performanceData)
+            {
+                performanceDataCache = performanceDataCache.Add(performanceData.GetSnapshot());
+                performanceDataCount++;
+                performanceTextUpdateTime -= world.DeltaSeconds;
+
+                if (performanceTextUpdateTime <= 0f)
+                {
+                    var v = performanceDataCache.ViewFrameTime / performanceDataCount;
+                    var g = performanceDataCache.GameFrameTime / performanceDataCount;
+                    var n = performanceDataCache.GameObjectCount;
+
+                    Clear();
+
+                    performanceText =
+                        $"Game: {g.TotalSeconds / world.DeltaSeconds:0.00}\n" +
+                        $"View: {v.TotalSeconds / world.DeltaSeconds:0.00}\n" +
+                        $"Objects: {n:0000}";
+                }
+
+                return performanceText;
+            }
+
+            public void Clear()
+            {
+                performanceDataCache = default;
+                performanceDataCount = 0;
+                performanceTextUpdateTime = 1f;
+                performanceText = string.Empty;
+            }
+        }
+
         private readonly List<GameObject> gameObjectsCopy = [];
+        private readonly PerformanceChecker performanceChecker = new();
 
         public override void ForceResetMemoryState()
         {
             gameObjectsCopy.Clear();
+            performanceChecker.Clear();
         }
 
 
@@ -29,15 +69,17 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.Externals
             return GetEnd();
         }
 
-        public ReactionEnd NextFrame(DrawColor background, DrawSystem draw, WorldData world)
+        public ReactionEnd NextFrame(DrawColor background, DrawSystem draw, WorldData world, PerformanceData performanceData)
         {
-            Console.WriteLine(gameObjectStorage.Count);
             // 描画開始
             Raylib.BeginDrawing();
+
+            var performanceText = performanceChecker.Update(world, performanceData);
 
             try
             {
                 Rendering(RaylibShapeRenderer.ToColor(background), draw, world);
+                Raylib.DrawText(performanceText, 5, 5, 18, Color.Black);
             }
             finally
             {

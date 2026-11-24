@@ -69,7 +69,7 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.Externals
             var styles = renderingData.Styles;
             var layerReaders = renderingData.LayerReaders.Span;
 
-            foreach (var layer in layerReaders)
+            foreach (ref readonly var layer in layerReaders)
             {
                 var count = layer.Count;
                 if (count == 0) continue;
@@ -95,7 +95,7 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.Externals
                         style = styles[styleId];
                     }
 
-                    RaylibShapeRenderer.Draw(objectToWindow, style, layer.Transforms[i], layer.Shapes[i]);
+                    RaylibShapeRenderer.Draw(in objectToWindow, style, layer.Transforms[i], layer.Shapes[i]);
                 }
             }
         }

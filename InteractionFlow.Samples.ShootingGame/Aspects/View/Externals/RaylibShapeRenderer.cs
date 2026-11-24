@@ -24,7 +24,7 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.Externals
                 * Matrix3x2.CreateTranslation(margin.X, margin.Y + world.Size.Y * scale);
         }
 
-        internal static Matrix3x2 CreateObjectMatrix(GameObjectTransform.Snapshot transform)
+        internal static Matrix3x2 CreateObjectMatrix(in GameObjectTransform.Snapshot transform)
         {
             return Matrix3x2.CreateScale(transform.ObjectScale)
                 * Matrix3x2.CreateRotation(transform.ObjectAngleDegree * MathF.PI / 180f)
@@ -32,7 +32,7 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.Externals
         }
 
         internal static Matrix3x2 CreateShapeMatrix(
-            Matrix3x2 objectToWindow, DrawTransform transform, DrawShape shape)
+            in Matrix3x2 objectToWindow, DrawTransform transform, in DrawShape shape)
         {
             var halfSize = shape.Size * 0.5f;
             // Anchor names use game coordinates: positive Y points upwards.
@@ -54,12 +54,12 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.Externals
         }
 
         internal static void Draw(
-            Matrix3x2 objectToWindow, DrawStyle.Snapshot style, DrawTransform transform, DrawShape shape)
+            in Matrix3x2 objectToWindow, DrawStyle.Snapshot style, DrawTransform transform, in DrawShape shape)
         {
             if (shape.ShapeMode == DrawMode.None)
                 return;
 
-            var matrix = CreateShapeMatrix(objectToWindow, transform, shape);
+            var matrix = CreateShapeMatrix(in objectToWindow, transform, in shape);
             Raylib.BeginBlendMode(shape.BlendMode == DrawMode.Additive ? BlendMode.Additive : BlendMode.Alpha);
             try
             {

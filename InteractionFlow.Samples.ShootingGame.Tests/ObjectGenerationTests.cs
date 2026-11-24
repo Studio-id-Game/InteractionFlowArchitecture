@@ -128,12 +128,12 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
             var system = new GameSystemReaction(storage);
             var info = new GameObjectUpdateInfo(world, new Controll());
             var parent = Register(storage, new ProbeIdFactory());
+            parent.AdvanceTo(state, info);
             Action<List<GameObjectId>> request = additions =>
                 additions.Add(GameObjectId.New<Probe>(id => new Probe(id)));
             parent.Creating = request;
             parent.Destroying = request;
             parent.Removing = request;
-            parent.SetState(state);
 
             RunFrame(system, info);
             var objects = new List<GameObject>();
@@ -176,6 +176,9 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
             var system = new GameSystemReaction(storage);
             var input = new Controll();
             var info = new GameObjectUpdateInfo(world, input);
+            // Complete creation and advance the living timer before testing a ready shot.
+            RunFrame(system, info);
+            RunFrame(system, info);
             input.Write(Vector2.UnitX, true, false, false, false);
 
             RunFrame(system, info);
@@ -257,7 +260,16 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
             public Action<List<GameObjectId>>? Creating { get; set; }
             public Action<List<GameObjectId>>? Destroying { get; set; }
             public Action<List<GameObjectId>>? Removing { get; set; }
-            public void SetState(GameObjectLifeTime state) => State = state;
+            public void AdvanceTo(GameObjectLifeTime target, GameObjectUpdateInfo info)
+            {
+                var additions = new List<GameObjectId>();
+                while (State != target)
+                {
+                    if (State == GameObjectLifeTime.Living)
+                        LivingTimer.MaxTime = 0;
+                    Update(info, additions);
+                }
+            }
             protected override void OnUpdate(GameObjectUpdateInfo info, List<GameObjectId> additions) => Updating?.Invoke(info, additions);
             protected override void OnCollision(GameObjectCollisionInfo info, GameObject other) => Colliding?.Invoke(other);
             protected override void OnCreate(GameObjectUpdateInfo info, List<GameObjectId> additions) => Creating?.Invoke(additions);

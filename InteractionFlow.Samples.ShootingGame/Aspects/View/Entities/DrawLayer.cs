@@ -24,7 +24,7 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.Entities
             };
         }
 
-        public void Add(DrawObjectId objectID, DrawStyleId styleId, DrawTransform transform, DrawShape shape)
+        public void Add(DrawObjectId objectID, DrawStyleId styleId, DrawTransform transform, in DrawShape shape)
         {
             lock (gate)
             {

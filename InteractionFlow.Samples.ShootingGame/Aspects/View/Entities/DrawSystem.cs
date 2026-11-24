@@ -103,12 +103,12 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.Entities
                 styles.Remove(styleId);
             }
 
-            public void DrawShape(DrawStyleId styleId, DrawTransform transform, DrawShape shape)
+            public void DrawShape(DrawStyleId styleId, DrawTransform transform, in DrawShape shape)
             {
-                drawSystem.GetOrCreateLayer(layerId).Add(objectID, styleId, transform, shape);
+                drawSystem.GetOrCreateLayer(layerId).Add(objectID, styleId, transform, in shape);
             }
 
-            public void SetObjectTransform(GameObjectTransform.Snapshot objectTransform)
+            public void SetObjectTransform(in GameObjectTransform.Snapshot objectTransform)
             {
                 if (objectTransform.ObjectID != objectID.ObjectId)
                 {

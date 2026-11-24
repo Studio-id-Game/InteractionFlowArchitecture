@@ -1,4 +1,3 @@
-using InteractionFlow.Core.Entities;
 using InteractionFlow.Core.Entities.Contexts;
 using InteractionFlow.Core.SystemFlows;
 using InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Interactions;
@@ -17,17 +16,16 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.SystemFlows
                 controllView = context.GetRequired<ControllView>();
                 var world = context.GetRequired<WorldData>();
                 var controll = context.GetRequired<Controll>();
-                var controllData = new RefEntry<ControllData>(controll.Read());
+                var updateInfo = new GameObjectUpdateInfo(world, controll);
                 using var localContext = new FlowContext(context)
                     .With(new GameObjectCollisionInfo(world))
-                    .With(new GameObjectUpdateInfo(world))
-                    .With(controllData);
+                    .With(updateInfo);
 
                 while (true)
                 {
-                    controllData.Value = controll.Read();
+                    updateInfo.UpdateControll();
 
-                    if (controllData.Value.Exit)
+                    if (updateInfo.Controll.Exit)
                     {
                         return await gameExit.ExecuteAsync(localContext);
                     }

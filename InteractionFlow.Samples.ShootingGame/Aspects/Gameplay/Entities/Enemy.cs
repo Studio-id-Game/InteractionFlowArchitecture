@@ -1,5 +1,6 @@
 using InteractionFlow.Samples.ShootingGame.Aspects.Shared.Entities;
 using InteractionFlow.Samples.ShootingGame.Aspects.Shared.Entities.Drawer;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Numerics;
 
@@ -21,9 +22,9 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Entities
             Transform.WorldPosition = new Vector2(0, 170);
         }
 
-        protected override void OnUpdate(GameObjectUpdateInfo info)
+        protected override void OnUpdate(GameObjectUpdateInfo info, List<GameObjectId> additions)
         {
-            base.OnUpdate(info);
+            base.OnUpdate(info, additions);
             var world = info.World;
             Position = Position with { Y = Position.Y - Speed * world.DeltaSeconds };
 

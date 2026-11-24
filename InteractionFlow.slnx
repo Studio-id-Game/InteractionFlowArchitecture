@@ -8,6 +8,7 @@
     <Project Path="InteractionFlow.Samples.EscapeGame.Tests/InteractionFlow.Samples.EscapeGame.Tests.csproj" />
     <Project Path="InteractionFlow.Samples.Notepad.Tests/InteractionFlow.Samples.Notepad.Tests.csproj" />
     <Project Path="InteractionFlow.Samples.Raylib.Tests/InteractionFlow.Samples.Raylib.Tests.csproj" />
+    <Project Path="InteractionFlow.Samples.ShootingGame.Tests/InteractionFlow.Samples.ShootingGame.Tests.csproj" />
     <Project Path="InteractionFlow.Standard.ConsoleSystem.ManualTests/InteractionFlow.Standard.ConsoleSystem.ManualTests.csproj" />
     <Project Path="InteractionFlow.Standard.Tests/InteractionFlow.Standard.Tests.csproj" />
   </Folder>

@@ -1,5 +1,6 @@
 using InteractionFlow.Samples.ShootingGame.Aspects.Shared.Entities;
 using System;
+using System.Collections.Generic;
 
 namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Entities
 {
@@ -17,7 +18,7 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Entities
         public virtual float DamageReactionTime => 1f;
         public virtual float DestroyReactionTime => 1f;
 
-        protected override void OnUpdate(GameObjectUpdateInfo info)
+        protected override void OnUpdate(GameObjectUpdateInfo info, List<GameObjectId> additions)
         {
             if (IsWaitDamageReaction)
             {
@@ -29,7 +30,7 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Entities
             }
         }
 
-        protected override void OnDestroy(GameObjectUpdateInfo info)
+        protected override void OnDestroy(GameObjectUpdateInfo info, List<GameObjectId> additions)
         {
             if (IsWaitDestroyReaction)
             {

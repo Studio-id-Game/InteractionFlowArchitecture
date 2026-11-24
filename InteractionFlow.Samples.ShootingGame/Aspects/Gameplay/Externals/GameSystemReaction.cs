@@ -12,10 +12,12 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Externals
     internal sealed class GameSystemReaction(IGameObjectStorage gameObjectStorage) : Reaction(gameObjectStorage), IGameSystemReactionPort
     {
         private readonly List<GameObject> gameObjectsCopy = [];
+        private readonly List<GameObjectId> additions = [];
 
         public override void ForceResetMemoryState()
         {
             gameObjectsCopy.Clear();
+            additions.Clear();
         }
 
 
@@ -35,6 +37,7 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Externals
         {
             try
             {
+                additions.Clear();
                 gameObjectStorage.GetObjectsSafe(gameObjectsCopy);
                 var result = (updateInfo, collisionInfo).AsResult()
                     .Then(arg =>
@@ -45,14 +48,19 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Externals
                     .Then(arg =>
                     {
                         (updateInfo, collisionInfo) = arg;
-                        return UpdateCollision(collisionInfo);
-                    });
+                        return UpdateCollision(collisionInfo).WithValue(arg);
+                    })
+                    .Then(_ => AddObjects());
 
                 return GetEnd(result);
             }
             catch (Exception e)
             {
                 return GetEnd(e);
+            }
+            finally
+            {
+                additions.Clear();
             }
 
 
@@ -67,7 +75,7 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Externals
                 {
                     if (gameObject.State != GameObjectLifeTime.Removed)
                     {
-                        gameObject.Update(updateInfo);
+                        gameObject.Update(updateInfo, additions);
                     }
 
                     if (gameObject.IsCompletelyRemoved)
@@ -84,6 +92,18 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Externals
             }
 
 
+        }
+
+        private Result AddObjects()
+        {
+            foreach (var objectId in additions)
+            {
+                var result = gameObjectStorage.GetOrCreateSafe(objectId).WithoutValue;
+                if (result.HasError(out _))
+                    return result;
+            }
+
+            return Result.Success;
         }
 
         private Result UpdateCollision(GameObjectCollisionInfo collisionInfo)

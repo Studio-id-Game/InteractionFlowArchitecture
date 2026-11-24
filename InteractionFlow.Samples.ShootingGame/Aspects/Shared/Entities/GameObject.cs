@@ -1,4 +1,5 @@
 using InteractionFlow.Samples.ShootingGame.Aspects.Shared.Entities.Drawer;
+using System.Collections.Generic;
 using System.Numerics;
 using System.Threading;
 
@@ -72,20 +73,20 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Shared.Entities
             }
         }
 
-        protected virtual void OnCreate(GameObjectUpdateInfo info)
+        protected virtual void OnCreate(GameObjectUpdateInfo info, List<GameObjectId> additions)
         {
         }
 
-        protected virtual void OnDestroy(GameObjectUpdateInfo info)
+        protected virtual void OnDestroy(GameObjectUpdateInfo info, List<GameObjectId> additions)
         {
         }
 
-        protected virtual void OnRemove(GameObjectUpdateInfo info)
+        protected virtual void OnRemove(GameObjectUpdateInfo info, List<GameObjectId> additions)
         {
         }
 
         protected abstract void OnCollision(GameObjectCollisionInfo info, GameObject other);
-        protected abstract void OnUpdate(GameObjectUpdateInfo info);
+        protected abstract void OnUpdate(GameObjectUpdateInfo info, List<GameObjectId> additions);
 
         protected virtual void OnInitDraw(IDrawWriter writer)
         {
@@ -158,23 +159,24 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Shared.Entities
             }
         }
 
-        public void Update(GameObjectUpdateInfo info)
+        // additions is a frame-owned append-only output; callbacks must not clear or retain it.
+        public void Update(GameObjectUpdateInfo info, List<GameObjectId> additions)
         {
             switch (State)
             {
                 case GameObjectLifeTime.Awaik:
-                    OnCreate(info);
+                    OnCreate(info, additions);
                     State = GameObjectLifeTime.Living;
-                    OnUpdate(info);
+                    OnUpdate(info, additions);
                     break;
                 case GameObjectLifeTime.Living:
-                    OnUpdate(info);
+                    OnUpdate(info, additions);
                     break;
                 case GameObjectLifeTime.Destroy:
-                    OnDestroy(info);
+                    OnDestroy(info, additions);
                     break;
                 case GameObjectLifeTime.Remove:
-                    OnRemove(info);
+                    OnRemove(info, additions);
                     State = GameObjectLifeTime.Removed;
                     break;
             }

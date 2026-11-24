@@ -1,17 +1,18 @@
 using InteractionFlow.Samples.ShootingGame.Aspects.Shared.Entities;
 using InteractionFlow.Samples.ShootingGame.Aspects.Shared.Entities.Drawer;
+using System.Collections.Generic;
 using System.Numerics;
 
 namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Entities
 {
     public class PlayerBullet : CharacterObject
     {
-        public PlayerBullet(GameObjectId objectId, Player player, Vector2 bulletPosition, int damage)
+        public PlayerBullet(GameObjectId objectId, Player player, Vector2 position, int damage)
             : base(objectId, 1)
         {
             Player = player;
             Damage = damage;
-            Position = player.Position + bulletPosition;
+            Position = position;
         }
 
         public override float Radius => 4;
@@ -22,9 +23,9 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Entities
 
         private float time = 0;
 
-        protected override void OnUpdate(GameObjectUpdateInfo state)
+        protected override void OnUpdate(GameObjectUpdateInfo state, List<GameObjectId> additions)
         {
-            base.OnUpdate(state);
+            base.OnUpdate(state, additions);
             var view = state.World;
             var speed = new Vector2(0, 200);
             Position += speed * view.DeltaSeconds;

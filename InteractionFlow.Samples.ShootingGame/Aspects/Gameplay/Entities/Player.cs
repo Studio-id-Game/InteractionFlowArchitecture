@@ -1,5 +1,6 @@
 using InteractionFlow.Samples.ShootingGame.Aspects.Shared.Entities;
 using InteractionFlow.Samples.ShootingGame.Aspects.Shared.Entities.Drawer;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Numerics;
 
@@ -9,52 +10,46 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Entities
     {
         private readonly Vector2[] bulletPositions = [new(5f, 2f), new(-5f, 2f)];
 
-        private Vector2 moveValue = Vector2.Zero;
-
         public override float Radius => 5;
 
         public Vector2 Speed { get; set; } = new(100, 100);
 
         private float time = 0.0f;
 
-        protected override void OnUpdate(GameObjectUpdateInfo info)
+        protected override void OnUpdate(GameObjectUpdateInfo info, List<GameObjectId> additions)
         {
-            base.OnUpdate(info);
+            base.OnUpdate(info, additions);
             var world = info.World;
-            Position += moveValue * Speed * world.DeltaSeconds;
+            Position += info.Controll.Move * Speed * world.DeltaSeconds;
             Position = world.GetInsideWorldPosition(Position, new Vector2(Radius, Radius));
-            moveValue = Vector2.Zero;
             time += info.World.DeltaSeconds;
-        }
 
-        public void Move(Vector2 move)
-        {
-            moveValue = move;
+            if (info.Controll.Action1)
+            {
+                CreateBulletIDs(additions);
+            }
         }
 
         private float bulletTime = 0.0f;
 
-        public GameObjectId[] CreateBulletIDs()
+        private void CreateBulletIDs(List<GameObjectId> additions)
         {
             if ((time - bulletTime) < 0.1f)
             {
-                return [];
+                return;
             }
-
-            GameObjectId[] bullets = new GameObjectId[bulletPositions.Length];
 
             for (int i = 0; i < bulletPositions.Length; i++)
             {
-                Vector2 pos = bulletPositions[i];
-                bullets[i] = GameObjectId.New<PlayerBullet>(id =>
+                Vector2 position = Position + bulletPositions[i];
+                additions.Add(GameObjectId.New<PlayerBullet>(id =>
                 {
-                    return new(id, this, pos, 1);
-                });
+                    return new(id, this, position, 1);
+                }));
             }
 
             bulletTime = time;
 
-            return bullets;
         }
 
         protected override void OnInitDraw(IDrawWriter writer)

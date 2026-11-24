@@ -9,15 +9,18 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Entities
 {
     public class Enemy : CharacterObject
     {
+        bool createdNew = false;
+
         public override float HitRadius => 5;
 
         public float Speed { get; init; } = 50;
+
+        public override bool ShouldRemove => Position.Y < -50;
 
         public Enemy(GameObjectId objectId) : base(objectId, 20)
         {
             var x = ((float)Random.Shared.NextDouble() - 0.5f) * 100f;
             Transform.WorldPosition = new Vector2(x, 220);
-            LivingTimer.MaxTime = 15f;
             DestroyingTimer.MaxTime = 1f;
         }
 
@@ -28,9 +31,17 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Entities
             Position = Position with { Y = Position.Y - Speed * world.DeltaSeconds };
         }
 
-        bool createdNew = false;
 
         protected override void OnDestroy(GameObjectUpdateInfo info, List<GameObjectId> additions)
+        {
+            if (!createdNew)
+            {
+                additions.Add(GameObjectId.New(id => new Enemy(id)));
+                createdNew = true;
+            }
+        }
+
+        protected override void OnRemove(GameObjectUpdateInfo info, List<GameObjectId> additions)
         {
             if (!createdNew)
             {

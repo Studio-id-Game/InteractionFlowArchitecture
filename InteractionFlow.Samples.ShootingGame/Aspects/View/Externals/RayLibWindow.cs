@@ -41,9 +41,9 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.Externals
                         $"Objects: {n:0000}\n" +
                         $"View: {v.TotalSeconds / world.DeltaSeconds:0.00}\n" +
                         $"Game: {g.TotalSeconds / world.DeltaSeconds:0.00}\n" +
-                        $"Update: {u.TotalSeconds / world.DeltaSeconds:0.00}\n" +
-                        $"Registration: {r.TotalSeconds / world.DeltaSeconds:0.00}\n" +
-                        $"Collision: {c.TotalSeconds / world.DeltaSeconds:0.00}\n";
+                        $"Game.Update: {u.TotalSeconds / world.DeltaSeconds:0.00}\n" +
+                        $"Game.Registration: {r.TotalSeconds / world.DeltaSeconds:0.00}\n" +
+                        $"Game.Collision: {c.TotalSeconds / world.DeltaSeconds:0.00}\n";
                 }
 
                 return performanceText;

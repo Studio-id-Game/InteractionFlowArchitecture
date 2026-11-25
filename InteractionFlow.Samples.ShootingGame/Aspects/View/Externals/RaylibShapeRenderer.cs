@@ -146,37 +146,70 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.Externals
             {
                 // Edge measures fill winding preparation. Line endpoint reads are not included.
                 Span<bool> reversed = stackalloc bool[vertices.Length];
-                for (int i = 0; i < vertices.Length; i++)
+                if (edges.IsEnabled)
                 {
-                    edges.Start();
-                    var edgeA = vertices[i] - center;
-                    var edgeB = vertices[(i + 1) % vertices.Length] - center;
-                    reversed[i] = edgeA.X * edgeB.Y - edgeA.Y * edgeB.X > 0;
-                    edges.Stop();
-                }
-                for (int i = 0; i < vertices.Length; i++)
-                {
-                    var a = vertices[i];
-                    var b = vertices[(i + 1) % vertices.Length];
-                    fills.Start();
-                    try
+                    for (int i = 0; i < vertices.Length; i++)
                     {
+                        edges.Start();
+                        var edgeA = vertices[i] - center;
+                        var edgeB = vertices[(i + 1) % vertices.Length] - center;
+                        reversed[i] = edgeA.X * edgeB.Y - edgeA.Y * edgeB.X > 0;
+                        edges.Stop();
+                    }
+                }
+                else
+                {
+                    for (int i = 0; i < vertices.Length; i++)
+                    {
+                        var edgeA = vertices[i] - center;
+                        var edgeB = vertices[(i + 1) % vertices.Length] - center;
+                        reversed[i] = edgeA.X * edgeB.Y - edgeA.Y * edgeB.X > 0;
+                    }
+                }
+                if (fills.IsEnabled)
+                {
+                    for (int i = 0; i < vertices.Length; i++)
+                    {
+                        var a = vertices[i];
+                        var b = vertices[(i + 1) % vertices.Length];
+                        fills.Start();
+                        try
+                        {
+                            if (reversed[i]) DrawFillTriangle(triangle, center, b, a, fillColor);
+                            else DrawFillTriangle(triangle, center, a, b, fillColor);
+                        }
+                        finally { fills.Stop(); }
+                    }
+                }
+                else
+                {
+                    for (int i = 0; i < vertices.Length; i++)
+                    {
+                        var a = vertices[i];
+                        var b = vertices[(i + 1) % vertices.Length];
                         if (reversed[i]) DrawFillTriangle(triangle, center, b, a, fillColor);
                         else DrawFillTriangle(triangle, center, a, b, fillColor);
                     }
-                    finally { fills.Stop(); }
                 }
             }
             // Each shape completes its fill before its outline; object/layer order stays intact.
             if (style.LineThickness > 0 && style.LineColor.A > 0)
             {
-                for (int i = 0; i < vertices.Length; i++)
+                if (lines.IsEnabled)
                 {
-                    var a = vertices[i];
-                    var b = vertices[(i + 1) % vertices.Length];
-                    lines.Start();
-                    try { Raylib.DrawLineEx(a, b, style.LineThickness, lineColor); }
-                    finally { lines.Stop(); }
+                    for (int i = 0; i < vertices.Length; i++)
+                    {
+                        var a = vertices[i];
+                        var b = vertices[(i + 1) % vertices.Length];
+                        lines.Start();
+                        try { Raylib.DrawLineEx(a, b, style.LineThickness, lineColor); }
+                        finally { lines.Stop(); }
+                    }
+                }
+                else
+                {
+                    for (int i = 0; i < vertices.Length; i++)
+                        Raylib.DrawLineEx(vertices[i], vertices[(i + 1) % vertices.Length], style.LineThickness, lineColor);
                 }
             }
         }

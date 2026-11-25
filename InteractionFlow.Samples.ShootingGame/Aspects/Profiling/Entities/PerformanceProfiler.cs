@@ -18,6 +18,8 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Profiling.Entities
                 start = Stopwatch.GetTimestamp();
             }
 
+            public readonly bool IsEnabled => data != null;
+
             public void Dispose()
             {
                 var target = data;
@@ -34,6 +36,8 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Profiling.Entities
             {
                 this.data = data;
             }
+
+            public readonly bool IsEnabled => data != null;
 
             public readonly void Set(long value)
             {
@@ -69,6 +73,8 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Profiling.Entities
                 minTicks = long.MaxValue;
                 maxTicks = long.MinValue;
             }
+
+            public readonly bool IsEnabled => data != null;
 
             public void Start()
             {
@@ -121,6 +127,8 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Profiling.Entities
                 min = long.MaxValue;
                 max = long.MinValue;
             }
+
+            public readonly bool IsEnabled => data != null;
 
             public void Set(long value)
             {

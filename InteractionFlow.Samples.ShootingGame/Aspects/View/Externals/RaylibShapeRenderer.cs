@@ -1,7 +1,5 @@
 using InteractionFlow.Samples.ShootingGame.Aspects.Shared.Entities;
 using InteractionFlow.Samples.ShootingGame.Aspects.Shared.Entities.Drawer;
-using InteractionFlow.Samples.ShootingGame.Aspects.View.Profiling.Entities;
-using InteractionFlow.Samples.ShootingGame.Aspects.View.Profiling.Externals;
 using Raylib_cs;
 using System;
 using System.Numerics;
@@ -59,16 +57,16 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.Externals
 
         internal static void Draw(
             in Matrix3x2 objectToWindow, DrawStyle.Snapshot style, DrawTransform transform, in DrawShape shape,
-            RenderingProfiler profiler)
+            in ShapeProfilers profilers, bool sample, ref RequestCounts requests)
         {
             if (shape.ShapeMode == DrawMode.None) return;
 
             Matrix3x2 matrix;
-            using (profiler.Measure(RenderingPhase.ShapeMatrix))
+            using ((sample ? profilers.ShapeMatrix : null)?.TimeMeasure() ?? default)
                 matrix = CreateShapeMatrix(in objectToWindow, transform, in shape);
-            using (profiler.Measure(RenderingPhase.Blend))
+            using ((sample ? profilers.Blend : null)?.TimeMeasure() ?? default)
                 Raylib.BeginBlendMode(shape.BlendMode == DrawMode.Additive ? BlendMode.Additive : BlendMode.Alpha);
-            profiler.RecordBlendCalls(2);
+            requests.Blend.Set(2);
             try
             {
                 if (shape.ShapeMode == DrawMode.Line)
@@ -77,16 +75,16 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.Externals
                     {
                         Vector2 a, b;
                         Color color;
-                        using (profiler.Measure(RenderingPhase.Geometry))
+                        using ((sample ? profilers.Geometry : null)?.TimeMeasure() ?? default)
                         {
                             a = Vector2.Transform(Vector2.Zero, matrix);
                             b = Vector2.Transform(shape.LineVector, matrix);
                             color = ToColor(style.LineColor);
                         }
-                        using (profiler.Measure(RenderingPhase.Submission))
-                        using (profiler.Measure(RenderingPhase.Line))
+                        using ((sample ? profilers.Submission : null)?.TimeMeasure() ?? default)
+                        using ((sample ? profilers.Line : null)?.TimeMeasure() ?? default)
                             Raylib.DrawLineEx(a, b, style.LineThickness, color);
-                        profiler.RecordGeometry(1, false, true);
+                        requests.Line.Set(1);
                     }
                     return;
                 }
@@ -96,7 +94,7 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.Externals
                 Vector2 center;
                 Color fillColor, lineColor;
                 int count;
-                using (profiler.Measure(RenderingPhase.Geometry))
+                using ((sample ? profilers.Geometry : null)?.TimeMeasure() ?? default)
                 {
                     triangle = triangleBuffer ??= new Vector2[3];
                     var halfSize = shape.Size * 0.5f;
@@ -122,33 +120,32 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.Externals
                     lineColor = ToColor(style.LineColor);
                 }
 
-                using (profiler.Measure(RenderingPhase.Submission))
+                using ((sample ? profilers.Submission : null)?.TimeMeasure() ?? default)
                 {
-                    if (profiler.MeasureCalls)
-                        DrawEdges(vertices[..count], triangle, center, style, fillColor, lineColor, new ProfiledSubmission(profiler));
-                    else
-                        DrawEdges(vertices[..count], triangle, center, style, fillColor, lineColor, new Submission());
+                    DrawEdges(vertices[..count], triangle, center, style, fillColor, lineColor, in profilers, sample);
                 }
-                profiler.RecordGeometry(count, style.FillColor.A > 0, style.LineThickness > 0 && style.LineColor.A > 0);
+                if (style.FillColor.A > 0) requests.Fill.Set(count);
+                if (style.LineThickness > 0 && style.LineColor.A > 0) requests.Line.Set(count);
             }
             finally
             {
-                using (profiler.Measure(RenderingPhase.Blend))
+                using ((sample ? profilers.Blend : null)?.TimeMeasure() ?? default)
                     Raylib.EndBlendMode();
             }
         }
 
         internal static Color ToColor(DrawColor color) => new(color.R, color.G, color.B, color.A);
 
-        // Both paths share the same edge traversal and native call order.
-        // Struct specialization removes diagnostic hooks from the normal submission path.
-        private static void DrawEdges<TSubmission>(ReadOnlySpan<Vector2> vertices, Vector2[] triangle, Vector2 center,
-            DrawStyle.Snapshot style, Color fillColor, Color lineColor, TSubmission submission)
-            where TSubmission : struct, ISubmission
+        private static void DrawEdges(ReadOnlySpan<Vector2> vertices, Vector2[] triangle, Vector2 center,
+            DrawStyle.Snapshot style, Color fillColor, Color lineColor, in ShapeProfilers profilers, bool sample)
         {
+            // Default batches make unsampled calls no-ops; each batch stays in its owning local.
+            using var edges = (sample ? profilers.Edge : null)?.TimeBatchMeasure() ?? default;
+            using var fills = (sample ? profilers.Fill : null)?.TimeBatchMeasure() ?? default;
+            using var lines = (sample ? profilers.Line : null)?.TimeBatchMeasure() ?? default;
             for (int i = 0; i < vertices.Length; i++)
             {
-                submission.BeginEdge();
+                edges.Start();
                 var a = vertices[i];
                 var b = vertices[(i + 1) % vertices.Length];
                 var edgeA = a - center;
@@ -157,14 +154,24 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.Externals
                 // Raylib expects counter-clockwise triangles in its Y-down screen coordinates.
                 var reverse = fill && edgeA.X * edgeB.Y - edgeA.Y * edgeB.X > 0;
                 var line = style.LineThickness > 0 && style.LineColor.A > 0;
-                submission.EndEdge();
+                edges.Stop();
                 if (fill)
                 {
-                    if (reverse) submission.Fill(triangle, center, b, a, fillColor);
-                    else submission.Fill(triangle, center, a, b, fillColor);
+                    fills.Start();
+                    try
+                    {
+                        if (reverse) DrawFillTriangle(triangle, center, b, a, fillColor);
+                        else DrawFillTriangle(triangle, center, a, b, fillColor);
+                    }
+                    finally { fills.Stop(); }
                 }
                 // Thickness stays in screen pixels, independent of object/world scale.
-                if (line) submission.Line(a, b, style.LineThickness, lineColor);
+                if (line)
+                {
+                    lines.Start();
+                    try { Raylib.DrawLineEx(a, b, style.LineThickness, lineColor); }
+                    finally { lines.Stop(); }
+                }
             }
         }
 

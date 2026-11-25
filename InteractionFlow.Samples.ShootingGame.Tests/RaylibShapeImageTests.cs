@@ -3,6 +3,7 @@ using InteractionFlow.Samples.ShootingGame.Aspects.Shared.Entities.Drawer;
 using InteractionFlow.Samples.ShootingGame.Aspects.View.Entities;
 using InteractionFlow.Samples.ShootingGame.Aspects.View.Externals;
 using Raylib_cs;
+using InteractionFlow.Samples.ShootingGame.Aspects.Shared.Externals;
 using System;
 using System.IO;
 using System.Numerics;
@@ -78,13 +79,15 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
                 var allocationStyle = new DrawStyle.Snapshot(new(230, 100, 35, 255), new(35, 100, 220, 255), 3);
                 for (int backend = 1; backend <= 2; backend++)
                 {
-                    var profiler = new RenderingProfiler(new TestProfilerBag());
+                    using var storage = new GameObjectStorage();
+                    var owner = new RayLibWindow(storage, new TestProfilerBag()) { ProfileMode = backend == 1 ? RenderingProfileMode.Off : RenderingProfileMode.SampledCalls };
+                    owner.ConfigureProfiling();
                     Raylib.BeginDrawing();
                     for (int i = 0; i < 10; i++)
-                        Draw(matrices[0], DrawTransform.Default, allocationShape, allocationStyle, backend, profiler);
+                        Draw(matrices[0], DrawTransform.Default, allocationShape, allocationStyle, backend, owner);
                     var before = GC.GetAllocatedBytesForCurrentThread();
                     for (int i = 0; i < 64; i++)
-                        Draw(matrices[0], DrawTransform.Default, allocationShape, allocationStyle, backend, profiler);
+                        Draw(matrices[0], DrawTransform.Default, allocationShape, allocationStyle, backend, owner);
                     var bytes = GC.GetAllocatedBytesForCurrentThread() - before;
                     Raylib.EndDrawing();
                     allocations.WriteLine($"{backend},64,{bytes}");
@@ -98,12 +101,14 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
         {
             Raylib.BeginDrawing();
             Raylib.ClearBackground(new Color(50, 60, 70, 255));
-            var profiler = new RenderingProfiler(new TestProfilerBag());
-            Draw(matrix, transform, shape, style, backend, profiler);
+            using var storage = new GameObjectStorage();
+            var owner = new RayLibWindow(storage, new TestProfilerBag()) { ProfileMode = backend == 1 ? RenderingProfileMode.Off : RenderingProfileMode.SampledCalls };
+            owner.ConfigureProfiling();
+            Draw(matrix, transform, shape, style, backend, owner);
             // An overlapping alpha rectangle checks the restored blend state and retained drawing order.
             var overlay = new DrawShape { ShapeMode = ShapeMode.Rect, Position = new(10, 5), RectSize = new(24, 14) };
             var overlayStyle = new DrawStyle.Snapshot(new(20, 220, 80, 130), new(160, 20, 60, 180), 2);
-            Draw(Matrix3x2.CreateTranslation(96, 96), DrawTransform.Default, overlay, overlayStyle, backend, profiler);
+            Draw(Matrix3x2.CreateTranslation(96, 96), DrawTransform.Default, overlay, overlayStyle, backend, owner);
             Rlgl.DrawRenderBatchActive();
             var image = Raylib.LoadImageFromScreen();
             Raylib.EndDrawing();
@@ -111,17 +116,15 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
         }
 
         private static void Draw(Matrix3x2 matrix, DrawTransform transform, DrawShape shape,
-            DrawStyle.Snapshot style, int backend, RenderingProfiler profiler)
+            DrawStyle.Snapshot style, int backend, RayLibWindow owner)
         {
             if (backend == 0) LegacyShapeRendererReference.Draw(in matrix, style, transform, in shape);
             else
             {
-                // Exercise every command through the selected path, including the overlay.
-                profiler.Reset();
-                profiler.BeginFrame(backend == 1 ? RenderingProfileMode.Off : RenderingProfileMode.SampledCalls);
-                profiler.NextCommand();
-                try { RaylibShapeRenderer.Draw(in matrix, style, transform, in shape, profiler); }
-                finally { profiler.EndFrame(); }
+                var details = owner.GetShapeProfilers();
+                var requests = owner.GetRequestCounts();
+                try { RaylibShapeRenderer.Draw(in matrix, style, transform, in shape, in details, backend == 2, ref requests); }
+                finally { requests.Dispose(); }
             }
         }
 

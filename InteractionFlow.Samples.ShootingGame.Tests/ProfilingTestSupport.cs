@@ -3,7 +3,6 @@ global using InteractionFlow.Samples.ShootingGame.Aspects.Profiling.ExternalPort
 global using InteractionFlow.Samples.ShootingGame.Aspects.Profiling.Externals;
 global using InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Profiling.Entities;
 global using InteractionFlow.Samples.ShootingGame.Aspects.View.Profiling.Entities;
-global using InteractionFlow.Samples.ShootingGame.Aspects.View.Profiling.Externals;
 
 using System;
 using System.Collections.Concurrent;

@@ -9,7 +9,6 @@ using InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Profiling.Entities;
 using InteractionFlow.Samples.ShootingGame.Aspects.Profiling.Entities;
 using InteractionFlow.Samples.ShootingGame.Aspects.Profiling.ExternalPorts;
 using InteractionFlow.Samples.ShootingGame.Aspects.View.Profiling.Entities;
-using InteractionFlow.Samples.ShootingGame.Aspects.View.Profiling.Externals;
 using Raylib_cs;
 using System.Collections.Generic;
 using System.Numerics;
@@ -95,7 +94,8 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.Externals
 
         private readonly List<GameObject> gameObjectsCopy = [];
         private readonly PerformanceChecker performanceChecker = new(profilers);
-        private readonly RenderingProfiler profiler = new(profilers);
+        private RenderingProfileMode? configuredMode;
+        private int sampleOffset;
 
         internal RenderingProfileMode ProfileMode { get; set; } = RenderingProfileMode.Frame;
         internal PerformanceSnapshot LastPerformance { get; private set; }
@@ -108,7 +108,8 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.Externals
         {
             gameObjectsCopy.Clear();
             performanceChecker.Clear();
-            profiler.Reset();
+            configuredMode = null;
+            sampleOffset = 0;
             LastPerformance = default;
         }
 
@@ -121,11 +122,11 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.Externals
 
         public ReactionEnd NextFrame(DrawColor background, DrawSystem draw, WorldData world)
         {
-            profiler.BeginFrame(ProfileMode);
+            ConfigureProfiling();
             try
             {
-                using var frame = profiler.Measure(RenderingPhase.Frame);
-                using (profiler.Measure(RenderingPhase.BeginDrawing))
+                using var frame = profilers.GetProfiler<RenderMetrics.Frame>()?.TimeMeasure() ?? default;
+                using (profilers.GetProfiler<RenderMetrics.BeginDrawing>()?.TimeMeasure() ?? default)
                     Raylib.BeginDrawing();
                 try
                 {
@@ -136,13 +137,12 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.Externals
                 }
                 finally
                 {
-                    using (profiler.Measure(RenderingPhase.EndDrawing))
+                    using (profilers.GetProfiler<RenderMetrics.EndDrawing>()?.TimeMeasure() ?? default)
                         Raylib.EndDrawing();
                 }
             }
             finally
             {
-                profiler.EndFrame();
                 var snapshot = CollectPerformance();
 #if DEBUG
                 performanceChecker.Update(world, snapshot);
@@ -163,12 +163,20 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.Externals
             Raylib.ClearBackground(background);
             var worldToWindow = RaylibShapeRenderer.CreateWorldToWindow(
                 world, new Vector2(Raylib.GetScreenWidth(), Raylib.GetScreenHeight()));
-            using (profiler.Measure(RenderingPhase.StorageRead))
+            using (profilers.GetProfiler<RenderMetrics.StorageRead>()?.TimeMeasure() ?? default)
                 gameObjectStorage.GetObjectsSafe(gameObjectsCopy);
 
             using var renderingData = Collect(draw);
-            using (profiler.Measure(RenderingPhase.Drawing))
+            var details = GetShapeProfilers();
+            var lookup = profilers.GetProfiler<RenderMetrics.Lookup>();
+            using var commands = profilers.GetProfiler<RenderMetrics.Commands>()?.CountBatchMeasure() ?? default;
+            var requests = GetRequestCounts();
+            var offset = sampleOffset;
+            sampleOffset = (sampleOffset + 1) & 63;
+            int commandIndex = 0;
+            try
             {
+                using var drawing = profilers.GetProfiler<RenderMetrics.Drawing>()?.TimeMeasure() ?? default;
 
                 var objectTransforms = renderingData.ObjectTransforms;
                 var styles = renderingData.Styles;
@@ -186,10 +194,11 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.Externals
 
                     for (int i = 0; i < count; i++)
                     {
-                        profiler.NextCommand();
+                        var sample = ShouldSample(ProfileMode, commandIndex++, offset);
+                        commands.Set(1);
                         DrawTransform transform;
                         DrawShape shape;
-                        using (profiler.Measure(RenderingPhase.Lookup))
+                        using ((sample ? lookup : null)?.TimeMeasure() ?? default)
                         {
                             var newObjectId = layer.ObjectIds[i];
                             if (i == 0 || newObjectId != objectId)
@@ -211,16 +220,66 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.Externals
                             transform = layer.Transforms[i];
                             shape = layer.Shapes[i];
                         }
-                        RaylibShapeRenderer.Draw(in objectToWindow, style, transform, in shape, profiler);
+                        RaylibShapeRenderer.Draw(in objectToWindow, style, transform, in shape, in details, sample, ref requests);
                     }
                 }
             }
+            finally { requests.Dispose(); }
         }
 
         private RenderingScope Collect(DrawSystem draw)
         {
-            using var collecting = profiler.Measure(RenderingPhase.DrawDataBuild);
+            using var collecting = profilers.GetProfiler<RenderMetrics.DrawDataBuild>()?.TimeMeasure() ?? default;
             return draw.EnterRendering(gameObjectsCopy);
         }
+
+        internal void ConfigureProfiling()
+        {
+            if (configuredMode == ProfileMode) return;
+            var frame = ProfileMode != RenderingProfileMode.Off;
+            var detailed = ProfileMode is RenderingProfileMode.SampledShapes or RenderingProfileMode.SampledCalls or RenderingProfileMode.AllShapes;
+            var calls = ProfileMode == RenderingProfileMode.SampledCalls;
+            profilers.SetEnabled<RenderMetrics.Frame>(frame);
+            profilers.SetEnabled<RenderMetrics.BeginDrawing>(frame);
+            profilers.SetEnabled<RenderMetrics.StorageRead>(frame);
+            profilers.SetEnabled<RenderMetrics.DrawDataBuild>(frame);
+            profilers.SetEnabled<RenderMetrics.Drawing>(frame);
+            profilers.SetEnabled<RenderMetrics.EndDrawing>(frame);
+            profilers.SetEnabled<RenderMetrics.Lookup>(detailed);
+            profilers.SetEnabled<RenderMetrics.ShapeMatrix>(detailed);
+            profilers.SetEnabled<RenderMetrics.Geometry>(detailed);
+            profilers.SetEnabled<RenderMetrics.Submission>(detailed);
+            profilers.SetEnabled<RenderMetrics.Blend>(detailed);
+            profilers.SetEnabled<RenderMetrics.Edge>(calls);
+            profilers.SetEnabled<RenderMetrics.Fill>(calls);
+            profilers.SetEnabled<RenderMetrics.Line>(calls);
+            profilers.SetEnabled<RenderMetrics.Commands>(frame);
+            profilers.SetEnabled<RenderMetrics.FillCalls>(frame);
+            profilers.SetEnabled<RenderMetrics.LineCalls>(frame);
+            profilers.SetEnabled<RenderMetrics.BlendCalls>(frame);
+            configuredMode = ProfileMode;
+        }
+
+        internal static bool ShouldSample(RenderingProfileMode mode, int commandIndex, int offset) =>
+            mode == RenderingProfileMode.AllShapes ||
+            (mode is RenderingProfileMode.SampledShapes or RenderingProfileMode.SampledCalls && ((commandIndex + offset) & 63) == 0);
+
+        internal RaylibShapeRenderer.ShapeProfilers GetShapeProfilers() => new()
+        {
+            ShapeMatrix = profilers.GetProfiler<RenderMetrics.ShapeMatrix>(),
+            Geometry = profilers.GetProfiler<RenderMetrics.Geometry>(),
+            Submission = profilers.GetProfiler<RenderMetrics.Submission>(),
+            Blend = profilers.GetProfiler<RenderMetrics.Blend>(),
+            Edge = profilers.GetProfiler<RenderMetrics.Edge>(),
+            Fill = profilers.GetProfiler<RenderMetrics.Fill>(),
+            Line = profilers.GetProfiler<RenderMetrics.Line>()
+        };
+
+        internal RaylibShapeRenderer.RequestCounts GetRequestCounts() => new()
+        {
+            Fill = profilers.GetProfiler<RenderMetrics.FillCalls>()?.CountBatchMeasure() ?? default,
+            Line = profilers.GetProfiler<RenderMetrics.LineCalls>()?.CountBatchMeasure() ?? default,
+            Blend = profilers.GetProfiler<RenderMetrics.BlendCalls>()?.CountBatchMeasure() ?? default
+        };
     }
 }

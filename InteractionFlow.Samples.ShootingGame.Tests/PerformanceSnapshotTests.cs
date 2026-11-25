@@ -25,12 +25,11 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
         {
             using var storage = new GameObjectStorage();
             var bag = new PerformanceProfilerBagNull();
-            var profiler = new RenderingProfiler(bag);
-            profiler.BeginFrame(RenderingProfileMode.SampledCalls);
-            Assert.False(profiler.NextCommand());
-            using (profiler.Measure(RenderingPhase.Drawing)) { }
-            profiler.RecordGeometry(32, true, true);
-            profiler.EndFrame();
+            var owner = new RayLibWindow(storage, bag) { ProfileMode = RenderingProfileMode.SampledCalls };
+            owner.ConfigureProfiling();
+            var requests = owner.GetRequestCounts();
+            requests.Fill.Set(32);
+            requests.Dispose();
             Assert.Equal(default, new RayLibWindow(storage, bag).CollectPerformance());
         }
 

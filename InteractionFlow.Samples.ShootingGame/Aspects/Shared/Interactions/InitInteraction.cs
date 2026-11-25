@@ -33,6 +33,7 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Shared.Interactions
                 .With(new Controll())
                 .With(new ControllView())
                 .With(performance)
+                .With(new RenderingPerformanceData())
                 .With(new WorldData() { DeltaSeconds = 1f / 60f, Size = new(200, 200), Pivot = new(0.5f, 0.1f) })
                 .With(new DrawSystem());
 

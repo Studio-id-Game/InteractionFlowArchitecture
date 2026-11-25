@@ -72,6 +72,9 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
             using var context = new FlowContext();
             var initialized = await init.ExecuteAsync(context);
             Assert.False(initialized.HasException, initialized.Exception?.ToString());
+            Assert.Equal(RenderingPerformanceData.ProfileMode.Frame,
+                context.GetRequired<RenderingPerformanceData>().GetProfileMode());
+            Assert.Equal(default, context.GetRequired<RenderingPerformanceData>().GetSnapshot());
             var gameTask = game.ExecuteAsync(context);
             context.GetRequired<Controll>().Write(default, false, false, false, true);
             var end = await gameTask.WaitAsync(TimeSpan.FromSeconds(3), TestContext.Current.CancellationToken);

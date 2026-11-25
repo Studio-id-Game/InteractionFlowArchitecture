@@ -118,6 +118,7 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
             var input = new Controll();
             var view = new ControllView();
             var performance = new PerformanceData();
+            var renderingPerformance = new RenderingPerformanceData();
             performance.SetGameFrameTime(TimeSpan.FromMilliseconds(11));
             performance.SetGameObjectCount(3);
             var window = new TimedWindow(view);
@@ -127,7 +128,7 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
                 new ViewUpdate(exceptions, cancellation, new NoInput(), window),
                 new ViewClose(exceptions, cancellation, window));
             using var context = new FlowContext().With(world).With(input).With(view)
-                .With(new DrawSystem()).With(performance);
+                .With(new DrawSystem()).With(performance).With(renderingPerformance);
 
             var end = await loop.ExecuteAsync(context).WaitAsync(TimeSpan.FromSeconds(3), TestContext.Current.CancellationToken);
 
@@ -136,6 +137,8 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
             Assert.True(snapshot.ViewFrameTime >= TimeSpan.FromMilliseconds(10), snapshot.ViewFrameTime.ToString());
             Assert.Equal(TimeSpan.FromMilliseconds(11), snapshot.GameFrameTime);
             Assert.Equal(3, snapshot.GameObjectCount);
+            Assert.Same(renderingPerformance, window.RenderingPerformance);
+            Assert.Equal(TimeSpan.FromMilliseconds(30), renderingPerformance.GetSnapshot().DrawingTime);
             Assert.True(window.Closed);
             Assert.True(input.Read().Exit);
         }
@@ -159,10 +162,17 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
         private sealed class TimedWindow(ControllView view) : Reaction(), IWindowPort
         {
             public bool Closed { get; private set; }
+            public RenderingPerformanceData? RenderingPerformance { get; private set; }
             public override void ForceResetMemoryState() { }
             public ReactionEnd Open(int targetFPS, int width, int height, string name) => GetEnd();
-            public ReactionEnd NextFrame(DrawColor background, DrawSystem draw, WorldData world, PerformanceData performanceData)
+            public ReactionEnd NextFrame(DrawColor background, DrawSystem draw, WorldData world,
+                PerformanceData performanceData, RenderingPerformanceData renderingPerformanceData)
             {
+                RenderingPerformance = renderingPerformanceData;
+                renderingPerformanceData.SetMeasurements(new RenderingPerformanceData.Snapshot
+                {
+                    DrawingTime = TimeSpan.FromMilliseconds(30), Frames = 1
+                });
                 Thread.Sleep(30);
                 view.Write(true);
                 return GetEnd();

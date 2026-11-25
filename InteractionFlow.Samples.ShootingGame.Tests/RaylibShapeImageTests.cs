@@ -17,12 +17,12 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
         public static bool IsEnabled => Environment.GetEnvironmentVariable("SHOOTING_RENDER_IMAGE_TESTS") == "1";
 
         [Fact(Skip = "Opt-in pixel comparison using a real Raylib window.", SkipUnless = nameof(IsEnabled))]
-        public void UnifiedBackendMatchesLegacyAcrossShapesTransformsAndBlending()
+        public void FillThenLineMatchesReferenceAcrossShapesTransformsAndBlending()
         {
             var path = Environment.GetEnvironmentVariable("SHOOTING_RENDER_IMAGE_OUTPUT")!;
             Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
             using var csv = new StreamWriter(path);
-            csv.WriteLine("case,shape,matrix,style,normal_differing_pixels,sampled_differing_pixels");
+            csv.WriteLine("case,shape,matrix,style,normal_differing_pixels,sampled_differing_pixels,interleaved_differing_pixels");
             Raylib.InitWindow(192, 192, "InteractionFlow - Renderer pixel comparison");
             try
             {
@@ -42,7 +42,7 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
                     new DrawShape { ShapeMode = ShapeMode.Rect, RectSize = new(48, 36), PositionMode = ShapeMode.LeftTop },
                     new DrawShape { ShapeMode = ShapeMode.Line, LineVector = new(30, 18), Position = new(2, 3) }
                 };
-                int caseIndex = 0;
+                int caseIndex = 0, changedCases = 0;
                 for (int shapeIndex = 0; shapeIndex < shapes.Length; shapeIndex++)
                 for (int matrixIndex = 0; matrixIndex < matrices.Length; matrixIndex++)
                 for (int styleIndex = 0; styleIndex < 5; styleIndex++)
@@ -58,13 +58,29 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
                     {
                         var normal = Render(matrices[matrixIndex], transform, shape, style, 1);
                         int normalDiff;
-                        try { normalDiff = Difference(legacy, normal); }
+                        try
+                        {
+                            normalDiff = Difference(legacy, normal);
+                            Assert.True(Raylib.ExportImage(normal, path + $".case-{caseIndex:000}.png"));
+                            var baseline = Environment.GetEnvironmentVariable("SHOOTING_RENDER_IMAGE_BASELINE");
+                            if (!string.IsNullOrEmpty(baseline))
+                            {
+                                var expected = Raylib.LoadImage(baseline + $".case-{caseIndex:000}.png");
+                                try { Assert.Equal(0, Difference(expected, normal)); }
+                                finally { Raylib.UnloadImage(expected); }
+                            }
+                        }
                         finally { Raylib.UnloadImage(normal); }
                         var sampled = Render(matrices[matrixIndex], transform, shape, style, 2);
                         int sampledDiff;
                         try { sampledDiff = Difference(legacy, sampled); }
                         finally { Raylib.UnloadImage(sampled); }
-                        csv.WriteLine($"{caseIndex},{shape.ShapeMode},{matrixIndex},{styleIndex},{normalDiff},{sampledDiff}");
+                        var interleaved = Render(matrices[matrixIndex], transform, shape, style, 3);
+                        int orderDiff;
+                        try { orderDiff = Difference(legacy, interleaved); }
+                        finally { Raylib.UnloadImage(interleaved); }
+                        if (orderDiff > 0) changedCases++;
+                        csv.WriteLine($"{caseIndex},{shape.ShapeMode},{matrixIndex},{styleIndex},{normalDiff},{sampledDiff},{orderDiff}");
                         csv.Flush();
                         Assert.True(normalDiff == 0 && sampledDiff == 0,
                             $"Case {caseIndex}: shape={shape.ShapeMode}, matrix={matrixIndex}, style={styleIndex}, normal={normalDiff}, sampled={sampledDiff}");
@@ -73,6 +89,8 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
                     caseIndex++;
                 }
                 Assert.Equal(90, caseIndex);
+                Assert.True(changedCases > 0, "The cases must exercise the changed fill/line order.");
+                VerifyIndependentMetrics();
                 using var allocations = new StreamWriter(path + ".allocations.csv");
                 allocations.WriteLine("backend,draws,managed_allocated_bytes");
                 var allocationShape = new DrawShape { ShapeMode = ShapeMode.Circle, CircleRadius = 22 };
@@ -118,13 +136,42 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
         private static void Draw(Matrix3x2 matrix, DrawTransform transform, DrawShape shape,
             DrawStyle.Snapshot style, int backend, RayLibWindow owner)
         {
-            if (backend == 0) LegacyShapeRendererReference.Draw(in matrix, style, transform, in shape);
+            if (backend is 0 or 3) LegacyShapeRendererReference.Draw(in matrix, style, transform, in shape, fillThenLine: backend == 0);
             else
             {
                 var details = owner.GetShapeProfilers();
                 var requests = owner.GetRequestCounts();
                 try { RaylibShapeRenderer.Draw(in matrix, style, transform, in shape, in details, backend == 2, ref requests); }
                 finally { requests.Dispose(); }
+            }
+        }
+
+        private static void VerifyIndependentMetrics()
+        {
+            using var storage = new GameObjectStorage();
+            var bag = new TestProfilerBag();
+            var owner = new RayLibWindow(storage, bag) { ProfileMode = RenderingProfileMode.SampledCalls };
+            owner.ConfigureProfiling();
+            var matrix = Matrix3x2.CreateTranslation(96, 96);
+            var shape = new DrawShape { ShapeMode = ShapeMode.Circle, CircleRadius = 22 };
+            for (int styleMask = 1; styleMask < 4; styleMask++)
+            for (int metrics = 0; metrics < 8; metrics++)
+            {
+                bool fill = (styleMask & 1) != 0, line = (styleMask & 2) != 0;
+                bag.SetEnabled<RenderMetrics.Edge>((metrics & 1) != 0);
+                bag.SetEnabled<RenderMetrics.Fill>((metrics & 2) != 0);
+                bag.SetEnabled<RenderMetrics.Line>((metrics & 4) != 0);
+                var style = new DrawStyle.Snapshot(new(230, 100, 35, fill ? (byte)255 : (byte)0),
+                    new(35, 100, 220, line ? (byte)255 : (byte)0), 3);
+                Raylib.BeginDrawing();
+                try { Draw(matrix, DrawTransform.Default, shape, style, 2, owner); }
+                finally { Raylib.EndDrawing(); }
+                var snapshot = owner.CollectPerformance().Rendering;
+                Assert.Equal(fill && (metrics & 1) != 0 ? 32 : 0, snapshot.Edge.SampleCount);
+                Assert.Equal(fill && (metrics & 2) != 0 ? 32 : 0, snapshot.Fill.SampleCount);
+                Assert.Equal(line && (metrics & 4) != 0 ? 32 : 0, snapshot.Line.SampleCount);
+                Assert.Equal(fill ? 32 : 0, snapshot.FillCalls.Total);
+                Assert.Equal(line ? 32 : 0, snapshot.LineCalls.Total);
             }
         }
 

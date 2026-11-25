@@ -55,7 +55,8 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
         }
 
         internal static void Draw(
-            in Matrix3x2 objectToWindow, DrawStyle.Snapshot style, DrawTransform transform, in DrawShape shape)
+            in Matrix3x2 objectToWindow, DrawStyle.Snapshot style, DrawTransform transform, in DrawShape shape,
+            bool fillThenLine = false)
         {
             if (shape.ShapeMode == DrawMode.None)
                 return;
@@ -114,9 +115,12 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
                     }
 
                     // Thickness stays in screen pixels, independent of object/world scale.
-                    if (style.LineThickness > 0 && style.LineColor.A > 0)
+                    if (!fillThenLine && style.LineThickness > 0 && style.LineColor.A > 0)
                         Raylib.DrawLineEx(a, b, style.LineThickness, lineColor);
                 }
+                if (fillThenLine && style.LineThickness > 0 && style.LineColor.A > 0)
+                    for (var i = 0; i < count; i++)
+                        Raylib.DrawLineEx(vertices[i], vertices[(i + 1) % count], style.LineThickness, lineColor);
             }
             finally
             {

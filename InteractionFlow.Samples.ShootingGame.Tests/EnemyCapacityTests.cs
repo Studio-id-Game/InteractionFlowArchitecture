@@ -198,9 +198,9 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
                     Assert.Equal(r.Commands.Total, r.Lookup.SampleCount);
                 if (!useNullProfiler && mode == RenderingProfileMode.SampledCalls)
                 {
-                    Assert.Equal(r.Lookup.SampleCount * 32, r.Edge.SampleCount);
-                    Assert.Equal(hasFill ? r.Edge.SampleCount : 0, r.Fill.SampleCount);
-                    Assert.Equal(hasLine ? r.Edge.SampleCount : 0, r.Line.SampleCount);
+                    Assert.Equal(hasFill ? r.Lookup.SampleCount * 32 : 0, r.Edge.SampleCount);
+                    Assert.Equal(hasFill ? r.Lookup.SampleCount * 32 : 0, r.Fill.SampleCount);
+                    Assert.Equal(hasLine ? r.Lookup.SampleCount * 32 : 0, r.Line.SampleCount);
                     Assert.True(r.Submission.TotalTime >= r.Edge.TotalTime + r.Fill.TotalTime + r.Line.TotalTime);
                 }
                 if (!useNullProfiler && mode != RenderingProfileMode.Off)

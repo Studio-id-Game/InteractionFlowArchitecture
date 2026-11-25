@@ -139,35 +139,41 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.Externals
         private static void DrawEdges(ReadOnlySpan<Vector2> vertices, Vector2[] triangle, Vector2 center,
             DrawStyle.Snapshot style, Color fillColor, Color lineColor, in ShapeProfilers profilers, bool sample)
         {
-            // Default batches make unsampled calls no-ops; each batch stays in its owning local.
             using var edges = (sample ? profilers.Edge : null)?.TimeBatchMeasure() ?? default;
             using var fills = (sample ? profilers.Fill : null)?.TimeBatchMeasure() ?? default;
             using var lines = (sample ? profilers.Line : null)?.TimeBatchMeasure() ?? default;
-            for (int i = 0; i < vertices.Length; i++)
+            if (style.FillColor.A > 0)
             {
-                edges.Start();
-                var a = vertices[i];
-                var b = vertices[(i + 1) % vertices.Length];
-                var edgeA = a - center;
-                var edgeB = b - center;
-                var fill = style.FillColor.A > 0;
-                // Raylib expects counter-clockwise triangles in its Y-down screen coordinates.
-                var reverse = fill && edgeA.X * edgeB.Y - edgeA.Y * edgeB.X > 0;
-                var line = style.LineThickness > 0 && style.LineColor.A > 0;
-                edges.Stop();
-                if (fill)
+                // Edge measures fill winding preparation. Line endpoint reads are not included.
+                Span<bool> reversed = stackalloc bool[vertices.Length];
+                for (int i = 0; i < vertices.Length; i++)
                 {
+                    edges.Start();
+                    var edgeA = vertices[i] - center;
+                    var edgeB = vertices[(i + 1) % vertices.Length] - center;
+                    reversed[i] = edgeA.X * edgeB.Y - edgeA.Y * edgeB.X > 0;
+                    edges.Stop();
+                }
+                for (int i = 0; i < vertices.Length; i++)
+                {
+                    var a = vertices[i];
+                    var b = vertices[(i + 1) % vertices.Length];
                     fills.Start();
                     try
                     {
-                        if (reverse) DrawFillTriangle(triangle, center, b, a, fillColor);
+                        if (reversed[i]) DrawFillTriangle(triangle, center, b, a, fillColor);
                         else DrawFillTriangle(triangle, center, a, b, fillColor);
                     }
                     finally { fills.Stop(); }
                 }
-                // Thickness stays in screen pixels, independent of object/world scale.
-                if (line)
+            }
+            // Each shape completes its fill before its outline; object/layer order stays intact.
+            if (style.LineThickness > 0 && style.LineColor.A > 0)
+            {
+                for (int i = 0; i < vertices.Length; i++)
                 {
+                    var a = vertices[i];
+                    var b = vertices[(i + 1) % vertices.Length];
                     lines.Start();
                     try { Raylib.DrawLineEx(a, b, style.LineThickness, lineColor); }
                     finally { lines.Stop(); }

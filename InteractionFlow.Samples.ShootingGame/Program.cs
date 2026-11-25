@@ -3,6 +3,7 @@ using InteractionFlow.Core.ExternalPorts;
 using InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Builders;
 using InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Entities;
 using InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.SystemFlows;
+using InteractionFlow.Samples.ShootingGame.Aspects.Profiling.Builders;
 using InteractionFlow.Samples.ShootingGame.Aspects.Shared.Builders;
 using InteractionFlow.Samples.ShootingGame.Aspects.Shared.Entities;
 using InteractionFlow.Samples.ShootingGame.Aspects.Shared.SystemFlows;
@@ -25,6 +26,7 @@ namespace InteractionFlow.Samples.ShootingGame
             builder
                 .Apply(new GameplayProfile())
                 .Apply(new SharedProfile())
+                .Apply(new ProfilingProfile())
                 .Apply(new ViewProfile())
                 .UseFunction<ICancellationPort, ConsoleCancellationHandling>()
                 .UseFunction<IExceptionPort<Exception>, ConsoleExceptionHandling>();

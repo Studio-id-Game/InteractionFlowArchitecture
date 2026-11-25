@@ -1,6 +1,7 @@
-using InteractionFlow.Samples.ShootingGame.Aspects.Shared.Entities;
-using InteractionFlow.Samples.ShootingGame.Aspects.View.Entities;
+using InteractionFlow.Samples.ShootingGame.Aspects.Shared.Externals;
+using InteractionFlow.Samples.ShootingGame.Aspects.View.Externals;
 using System;
+using System.Threading;
 using Xunit;
 
 namespace InteractionFlow.Samples.ShootingGame.Tests
@@ -8,168 +9,214 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
     public sealed class RenderingProfilerTests
     {
         [Theory]
-        [InlineData(RenderingPerformanceData.ProfileMode.Off, false, false, false)]
-        [InlineData(RenderingPerformanceData.ProfileMode.Frame, true, false, false)]
-        [InlineData(RenderingPerformanceData.ProfileMode.SampledShapes, true, true, false)]
-        [InlineData(RenderingPerformanceData.ProfileMode.SampledCalls, true, true, true)]
-        [InlineData(RenderingPerformanceData.ProfileMode.AllShapes, true, true, false)]
-        public void MeasuresFrameCommandAndCallPhasesAccordingToMode(
-            RenderingPerformanceData.ProfileMode mode, bool frameEnabled, bool commandEnabled, bool callEnabled)
+        [InlineData(RenderingProfileMode.Off, false, false, false)]
+        [InlineData(RenderingProfileMode.Frame, true, false, false)]
+        [InlineData(RenderingProfileMode.SampledShapes, true, true, false)]
+        [InlineData(RenderingProfileMode.SampledCalls, true, true, true)]
+        [InlineData(RenderingProfileMode.AllShapes, true, true, false)]
+        public void ModeSelectsFrameCommandAndCallMeasurements(RenderingProfileMode mode, bool coarse, bool detail, bool calls)
         {
-            var profiler = new RenderingProfiler();
+            using var storage = new GameObjectStorage();
+            var bag = new TestProfilerBag();
+            var profiler = new RenderingProfiler(bag);
+            var reader = new RayLibWindow(storage, bag);
             profiler.BeginFrame(mode);
             profiler.NextCommand();
-            using (profiler.Measure(RenderingPhase.StorageRead))
-                System.Threading.Thread.SpinWait(1000);
-            using (profiler.Measure(RenderingPhase.Geometry))
-                System.Threading.Thread.SpinWait(1000);
-            using (profiler.Measure(RenderingPhase.Fill))
-                System.Threading.Thread.SpinWait(1000);
+            using (profiler.Measure(RenderingPhase.StorageRead)) Thread.SpinWait(1000);
+            using (profiler.Measure(RenderingPhase.Geometry)) Thread.SpinWait(1000);
+            using (profiler.Measure(RenderingPhase.Fill)) Thread.SpinWait(1000);
+            profiler.EndFrame();
+            var first = reader.CollectPerformance().Rendering;
+            Assert.Equal(coarse, first.StorageRead.TotalTime > TimeSpan.Zero);
+            Assert.Equal(detail, first.Geometry.TotalTime > TimeSpan.Zero);
+            Assert.Equal(calls ? 1 : 0, first.Fill.SampleCount);
+        }
 
-            var first = profiler.GetSnapshot();
-            Assert.Equal(frameEnabled, first.StorageReadTime > TimeSpan.Zero);
-            Assert.Equal(commandEnabled, first.SampledGeometryTime > TimeSpan.Zero);
-            Assert.Equal(callEnabled, first.SampledFillTime > TimeSpan.Zero);
-            Assert.Equal(callEnabled ? 1 : 0, first.SampledFillCalls);
-
-            // The next command is unsampled, except in AllShapes mode.
-            profiler.NextCommand();
-            using (profiler.Measure(RenderingPhase.Geometry))
-                System.Threading.Thread.SpinWait(1000);
-            using (profiler.Measure(RenderingPhase.Fill))
-                System.Threading.Thread.SpinWait(1000);
-            var second = profiler.GetSnapshot();
-            Assert.Equal(mode == RenderingPerformanceData.ProfileMode.AllShapes,
-                second.SampledGeometryTime > first.SampledGeometryTime);
-            Assert.Equal(first.SampledFillTime, second.SampledFillTime);
-            Assert.Equal(first.SampledFillCalls, second.SampledFillCalls);
+        [Theory]
+        [InlineData(RenderingProfileMode.SampledShapes)]
+        [InlineData(RenderingProfileMode.SampledCalls)]
+        public void RotatingSamplingCoversEveryCommand(RenderingProfileMode mode)
+        {
+            using var storage = new GameObjectStorage();
+            var bag = new TestProfilerBag();
+            var profiler = new RenderingProfiler(bag);
+            var reader = new RayLibWindow(storage, bag);
+            var hits = new int[128];
+            for (int frame = 0; frame < 64; frame++)
+            {
+                profiler.BeginFrame(mode);
+                for (int i = 0; i < hits.Length; i++)
+                {
+                    if (profiler.NextCommand()) hits[i]++;
+                    using (profiler.Measure(RenderingPhase.Lookup)) { }
+                }
+                profiler.EndFrame();
+                var snapshot = reader.CollectPerformance().Rendering;
+                Assert.Equal(128, snapshot.Commands.Total);
+                Assert.Equal(2, snapshot.Lookup.SampleCount);
+            }
+            Assert.All(hits, hit => Assert.Equal(1, hit));
         }
 
         [Fact]
-        public void ScopesRecordNestedTimeAndUnwindOnException()
+        public void ExceptionUnwindsAndBatchPublishesOnce()
         {
-            var profiler = new RenderingProfiler();
-            profiler.BeginFrame(RenderingPerformanceData.ProfileMode.SampledCalls);
-            Assert.True(profiler.NextCommand());
+            using var storage = new GameObjectStorage();
+            var bag = new TestProfilerBag();
+            var profiler = new RenderingProfiler(bag);
+            var reader = new RayLibWindow(storage, bag);
+            profiler.BeginFrame(RenderingProfileMode.SampledCalls);
+            profiler.NextCommand();
             Assert.Throws<InvalidOperationException>((Action)(() =>
             {
                 using var drawing = profiler.Measure(RenderingPhase.Drawing);
                 using var fill = profiler.Measure(RenderingPhase.Fill);
-                System.Threading.Thread.SpinWait(1000);
+                Thread.SpinWait(1000);
                 throw new InvalidOperationException();
             }));
-            var result = profiler.GetSnapshot();
-            Assert.True(result.SampledFillTime > TimeSpan.Zero);
-            Assert.True(result.DrawingTime >= result.SampledFillTime);
-            Assert.Equal(1, result.SampledFillCalls);
+            Assert.Equal(default, reader.CollectPerformance());
+            profiler.EndFrame();
+            var snapshot = reader.CollectPerformance().Rendering;
+            Assert.Equal(1, snapshot.Fill.SampleCount);
+            Assert.True(snapshot.Drawing.TotalTime >= snapshot.Fill.TotalTime);
+            profiler.EndFrame();
+            Assert.Equal(default, reader.CollectPerformance());
+        }
+
+        [Fact]
+        public void AllShapesMeasuresEveryCommandAndFrameBoundaryClearsLocalState()
+        {
+            using var storage = new GameObjectStorage();
+            var bag = new TestProfilerBag();
+            var profiler = new RenderingProfiler(bag);
+            var reader = new RayLibWindow(storage, bag);
+            profiler.BeginFrame(RenderingProfileMode.AllShapes);
+            for (int i = 0; i < 128; i++)
+            {
+                Assert.True(profiler.NextCommand());
+                Assert.False(profiler.MeasureCalls);
+                using (profiler.Measure(RenderingPhase.Lookup)) { }
+                profiler.RecordGeometry(32, true, true);
+            }
+            profiler.EndFrame();
+            var result = reader.CollectPerformance().Rendering;
+            Assert.Equal(128, result.Lookup.SampleCount);
+            Assert.Equal(4096, result.FillCalls.Total);
+            profiler.BeginFrame(RenderingProfileMode.Off);
+            Assert.False(profiler.NextCommand());
+            profiler.EndFrame();
+            Assert.Equal(default, reader.CollectPerformance());
+        }
+
+        [Fact]
+        public void DisablingOneMetricDoesNotDisableOtherMeasurements()
+        {
+            using var storage = new GameObjectStorage();
+            var bag = new TestProfilerBag();
+            var profiler = new RenderingProfiler(bag);
+            var reader = new RayLibWindow(storage, bag);
+            profiler.BeginFrame(RenderingProfileMode.Frame);
+            profiler.EndFrame();
+            reader.CollectPerformance();
+            bag.SetEnabled<RenderMetrics.Frame>(false);
+            profiler.BeginFrame(RenderingProfileMode.Frame);
+            profiler.NextCommand();
+            using (profiler.Measure(RenderingPhase.Drawing)) Thread.SpinWait(1000);
+            profiler.RecordGeometry(32, true, true);
+            profiler.EndFrame();
+            var result = reader.CollectPerformance().Rendering;
+            Assert.Equal(0, result.Frame.SampleCount);
+            Assert.Equal(1, result.Drawing.SampleCount);
+            Assert.Equal(1, result.Commands.Total);
+            Assert.Equal(32, result.FillCalls.Total);
+        }
+
+        [Fact]
+        public void SampledCallStatisticsAndFullRequestTotalsRemainSeparate()
+        {
+            using var storage = new GameObjectStorage();
+            var bag = new TestProfilerBag();
+            var profiler = new RenderingProfiler(bag);
+            var reader = new RayLibWindow(storage, bag);
+            profiler.BeginFrame(RenderingProfileMode.SampledCalls);
+            for (int command = 0; command < 128; command++)
+            {
+                profiler.NextCommand();
+                using (profiler.Measure(RenderingPhase.Lookup)) { }
+                for (int edge = 0; edge < 32; edge++)
+                {
+                    using (profiler.Measure(RenderingPhase.Edge)) { }
+                    using (profiler.Measure(RenderingPhase.Fill)) { }
+                    using (profiler.Measure(RenderingPhase.Line)) { }
+                }
+                profiler.RecordGeometry(32, true, true);
+                profiler.RecordBlendCalls(2);
+            }
+            profiler.EndFrame();
+            var snapshot = reader.CollectPerformance().Rendering;
+            Assert.Equal(128, snapshot.Commands.Total);
+            Assert.Equal(2, snapshot.Lookup.SampleCount);
+            Assert.Equal(64, snapshot.Edge.SampleCount);
+            Assert.Equal(64, snapshot.Fill.SampleCount);
+            Assert.Equal(64, snapshot.Line.SampleCount);
+            Assert.Equal(4096, snapshot.FillCalls.Total);
+            Assert.Equal(4096, snapshot.LineCalls.Total);
+            Assert.Equal(256, snapshot.BlendCalls.Total);
+        }
+
+        [Fact]
+        public void ResetRestoresSamplingAndModeChangesReconfigureMetrics()
+        {
+            using var storage = new GameObjectStorage();
+            var bag = new TestProfilerBag();
+            var profiler = new RenderingProfiler(bag);
+            var reader = new RayLibWindow(storage, bag);
+            profiler.BeginFrame(RenderingProfileMode.SampledCalls);
+            Assert.True(profiler.NextCommand());
+            profiler.EndFrame();
+            reader.CollectPerformance();
+            profiler.BeginFrame(RenderingProfileMode.Frame);
+            Assert.False(profiler.NextCommand());
+            profiler.EndFrame();
+            Assert.Equal(1, reader.CollectPerformance().Rendering.Commands.Total);
+            profiler.Reset();
+            profiler.BeginFrame(RenderingProfileMode.SampledCalls);
+            Assert.True(profiler.NextCommand());
+            using (profiler.Measure(RenderingPhase.Fill)) { }
+            profiler.EndFrame();
+            Assert.Equal(1, reader.CollectPerformance().Rendering.Fill.SampleCount);
         }
 
         [Theory]
-        [InlineData(RenderingPerformanceData.ProfileMode.Off)]
-        [InlineData(RenderingPerformanceData.ProfileMode.Frame)]
-        [InlineData(RenderingPerformanceData.ProfileMode.SampledShapes)]
-        [InlineData(RenderingPerformanceData.ProfileMode.SampledCalls)]
-        [InlineData(RenderingPerformanceData.ProfileMode.AllShapes)]
-        public void ReusingProfilerAndScopesDoesNotAllocate(RenderingPerformanceData.ProfileMode mode)
+        [InlineData(RenderingProfileMode.Off)]
+        [InlineData(RenderingProfileMode.Frame)]
+        [InlineData(RenderingProfileMode.SampledShapes)]
+        [InlineData(RenderingProfileMode.SampledCalls)]
+        [InlineData(RenderingProfileMode.AllShapes)]
+        public void WarmFrameBatchingAndConsumptionDoNotAllocate(RenderingProfileMode mode)
         {
-            var profiler = new RenderingProfiler();
+            using var storage = new GameObjectStorage();
+            var bag = new TestProfilerBag();
+            var profiler = new RenderingProfiler(bag);
+            var reader = new RayLibWindow(storage, bag);
             for (int pass = 0; pass < 2; pass++)
             {
-                var before = GC.GetAllocatedBytesForCurrentThread();
+                var start = GC.GetAllocatedBytesForCurrentThread();
                 for (int frame = 0; frame < 128; frame++)
                 {
                     profiler.BeginFrame(mode);
-                    using var drawing = profiler.Measure(RenderingPhase.Drawing);
-                    for (int command = 0; command < 64; command++)
+                    for (int i = 0; i < 64; i++)
                     {
                         profiler.NextCommand();
                         using var geometry = profiler.Measure(RenderingPhase.Geometry);
                         profiler.RecordGeometry(32, true, true);
                     }
+                    profiler.EndFrame();
+                    reader.CollectPerformance();
                 }
-                var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+                var allocated = GC.GetAllocatedBytesForCurrentThread() - start;
                 if (pass == 1) Assert.Equal(0, allocated);
             }
         }
-
-        [Fact]
-        public void DetailedCallCountersOnlyIncludeSelectedCommands()
-        {
-            var profiler = new RenderingProfiler();
-            profiler.BeginFrame(RenderingPerformanceData.ProfileMode.SampledCalls);
-            for (int i = 0; i < 128; i++)
-            {
-                profiler.NextCommand();
-                using (profiler.Measure(RenderingPhase.Edge)) { }
-                using (profiler.Measure(RenderingPhase.Fill)) { }
-                using (profiler.Measure(RenderingPhase.Line)) { }
-                profiler.RecordGeometry(1, true, true);
-            }
-            var result = profiler.GetSnapshot();
-            Assert.Equal(128, result.FillCalls);
-            Assert.Equal(128, result.LineCalls);
-            Assert.Equal(2, result.SampledEdges);
-            Assert.Equal(2, result.SampledFillCalls);
-            Assert.Equal(2, result.SampledLineCalls);
-        }
-
-        [Fact]
-        public void FrameBoundaryClearsResultsAndOffIgnoresRecording()
-        {
-            var profiler = new RenderingProfiler();
-            profiler.BeginFrame(RenderingPerformanceData.ProfileMode.SampledCalls);
-            profiler.NextCommand();
-            profiler.RecordGeometry(32, true, true);
-            profiler.RecordBlendCalls(2);
-            using (profiler.Measure(RenderingPhase.Edge)) { }
-            Assert.Equal(32, profiler.GetSnapshot().FillCalls);
-            Assert.Equal(1, profiler.GetSnapshot().SampledEdges);
-
-            profiler.BeginFrame(RenderingPerformanceData.ProfileMode.Frame);
-            var frame = profiler.GetSnapshot();
-            Assert.Equal(1, frame.Frames);
-            Assert.Equal(0, frame.Commands);
-            Assert.Equal(0, frame.FillCalls);
-            Assert.Equal(0, frame.SampledEdges);
-
-            profiler.Reset();
-            Assert.False(profiler.NextCommand());
-            using (profiler.Measure(RenderingPhase.Drawing)) { }
-            profiler.RecordGeometry(32, true, true);
-            profiler.RecordBlendCalls(2);
-            Assert.Equal(default, profiler.GetSnapshot());
-            profiler.BeginFrame(RenderingPerformanceData.ProfileMode.SampledCalls);
-            Assert.True(profiler.NextCommand());
-        }
-
-        [Fact]
-        public void AllShapesProfilesEveryCommandWithoutSwitchingToMeasuredEdgeLoop()
-        {
-            var frame = new RenderingProfiler();
-            frame.BeginFrame(RenderingPerformanceData.ProfileMode.AllShapes);
-            for (int i = 0; i < 128; i++) Assert.True(frame.NextCommand());
-            Assert.Equal(128, frame.GetSnapshot().Commands);
-            Assert.Equal(128, frame.GetSnapshot().SampledCommands);
-            Assert.False(frame.MeasureCalls);
-        }
-
-        [Theory]
-        [InlineData(RenderingPerformanceData.ProfileMode.SampledShapes)]
-        [InlineData(RenderingPerformanceData.ProfileMode.SampledCalls)]
-        public void RotatingSamplingCoversEveryCommandWithoutSamplingEveryShape(RenderingPerformanceData.ProfileMode mode)
-        {
-            var sampled = new int[128];
-            var frame = new RenderingProfiler();
-            for (int offset = 0; offset < 64; offset++)
-            {
-                frame.BeginFrame(mode);
-                for (int i = 0; i < sampled.Length; i++)
-                    if (frame.NextCommand()) sampled[i]++;
-                Assert.Equal(128, frame.GetSnapshot().Commands);
-                Assert.Equal(2, frame.GetSnapshot().SampledCommands);
-            }
-            Assert.All(sampled, count => Assert.Equal(1, count));
-        }
-
     }
 }

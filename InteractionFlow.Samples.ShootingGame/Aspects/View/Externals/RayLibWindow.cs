@@ -5,76 +5,102 @@ using InteractionFlow.Samples.ShootingGame.Aspects.Shared.Entities.Drawer;
 using InteractionFlow.Samples.ShootingGame.Aspects.Shared.ExternalPorts;
 using InteractionFlow.Samples.ShootingGame.Aspects.View.Entities;
 using InteractionFlow.Samples.ShootingGame.Aspects.View.ExternalPorts;
+using InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Profiling.Entities;
+using InteractionFlow.Samples.ShootingGame.Aspects.Profiling.Entities;
+using InteractionFlow.Samples.ShootingGame.Aspects.Profiling.ExternalPorts;
+using InteractionFlow.Samples.ShootingGame.Aspects.View.Profiling.Entities;
+using InteractionFlow.Samples.ShootingGame.Aspects.View.Profiling.Externals;
 using Raylib_cs;
 using System.Collections.Generic;
 using System.Numerics;
 
 namespace InteractionFlow.Samples.ShootingGame.Aspects.View.Externals
 {
-    public sealed class RayLibWindow(IGameObjectStorage gameObjectStorage) : Reaction(gameObjectStorage), IWindowPort
+    internal sealed class RayLibWindow(IGameObjectStorage gameObjectStorage, IPerformanceProfilerBag profilers) : Reaction(gameObjectStorage, profilers), IWindowPort
     {
         // Internal diagnosis only: leave source commands intact and mask a copied style.
         internal enum DiagnosticRequestFilter { All, FillOnly, LineOnly, None }
 
-        private class PerformanceChecker
+        private sealed class PerformanceChecker(IPerformanceProfilerBag bag)
         {
-            private PerformanceData.Snapshot performanceDataCache = default;
-            private RenderingPerformanceData.Snapshot renderingDataCache = default;
-            private int performanceDataCount = 0;
-            private float performanceTextUpdateTime = 1f;
-            private string performanceText = string.Empty;
+            private PerformanceSnapshot accumulated;
+            private float remaining = 1f;
+            public string Text { get; private set; } = string.Empty;
 
-            public string Update(WorldData world, PerformanceData performanceData, RenderingPerformanceData renderingPerformanceData)
-            {
-                performanceDataCache = performanceDataCache.Add(performanceData.GetSnapshot());
-                renderingDataCache = renderingDataCache.Add(renderingPerformanceData.GetSnapshot());
-                performanceDataCount++;
-                performanceTextUpdateTime -= world.DeltaSeconds;
-
-                if (performanceTextUpdateTime <= 0f)
+            // This is the sole consumer of destructive profiler reads.
+            public PerformanceSnapshot Collect() => new(
+                new GamePerformanceSnapshot
                 {
-                    var n = performanceDataCache.GameObjectCount;
-                    var v = performanceDataCache.ViewFrameTime / performanceDataCount;
-                    var g = performanceDataCache.GameFrameTime / performanceDataCount;
-                    var u = performanceDataCache.ObjectUpdateTime / performanceDataCount;
-                    var r = performanceDataCache.ObjectRegistrationTime / performanceDataCount;
-                    var c = performanceDataCache.CollisionTime / performanceDataCount;
-                    var rendering = renderingDataCache;
-                    var renderingFrames = rendering.Frames > 0 ? rendering.Frames : 1;
-                    var collect = (rendering.StorageReadTime + rendering.DrawDataBuildTime) / renderingFrames;
-                    var drawing = rendering.DrawingTime / renderingFrames;
-                    var end = rendering.EndDrawingTime / renderingFrames;
+                    Frame = Time<GameMetrics.Frame>(),
+                    Objects = Count<GameMetrics.Objects>(),
+                    ObjectUpdate = Time<GameMetrics.ObjectUpdate>(),
+                    Collision = Time<GameMetrics.Collision>(),
+                    Registration = Time<GameMetrics.Registration>(),
+                },
+                new RenderPerformanceSnapshot
+                {
+                    Frame = Time<RenderMetrics.Frame>(),
+                    BeginDrawing = Time<RenderMetrics.BeginDrawing>(),
+                    StorageRead = Time<RenderMetrics.StorageRead>(),
+                    DrawDataBuild = Time<RenderMetrics.DrawDataBuild>(),
+                    Drawing = Time<RenderMetrics.Drawing>(),
+                    EndDrawing = Time<RenderMetrics.EndDrawing>(),
+                    Lookup = Time<RenderMetrics.Lookup>(),
+                    ShapeMatrix = Time<RenderMetrics.ShapeMatrix>(),
+                    Geometry = Time<RenderMetrics.Geometry>(),
+                    Submission = Time<RenderMetrics.Submission>(),
+                    Blend = Time<RenderMetrics.Blend>(),
+                    Edge = Time<RenderMetrics.Edge>(),
+                    Fill = Time<RenderMetrics.Fill>(),
+                    Line = Time<RenderMetrics.Line>(),
+                    Commands = Count<RenderMetrics.Commands>(),
+                    FillCalls = Count<RenderMetrics.FillCalls>(),
+                    LineCalls = Count<RenderMetrics.LineCalls>(),
+                    BlendCalls = Count<RenderMetrics.BlendCalls>(),
+                });
 
-                    Clear();
+            private PerformanceProfiler.TimeSnapshot Time<T>() where T : PerformanceProfilerCustom, new()
+                => bag.GetProfiler<T>()?.GetTimeSnapshot() ?? default;
+            private PerformanceProfiler.CountSnapshot Count<T>() where T : PerformanceProfilerCustom, new()
+                => bag.GetProfiler<T>()?.GetCountSnapshot() ?? default;
 
-                    performanceText =
-                        $"Objects: {n:0000}\n" +
-                        $"View: {v.TotalSeconds / world.DeltaSeconds:0.00}\n" +
-                        $"View.Collect: {collect.TotalSeconds / world.DeltaSeconds:0.00}\n" +
-                        $"View.Draw: {drawing.TotalSeconds / world.DeltaSeconds:0.00}\n" +
-                        $"View.End: {end.TotalSeconds / world.DeltaSeconds:0.00}\n" +
-                        $"Game: {g.TotalSeconds / world.DeltaSeconds:0.00}\n" +
-                        $"Game.Update: {u.TotalSeconds / world.DeltaSeconds:0.00}\n" +
-                        $"Game.Registration: {r.TotalSeconds / world.DeltaSeconds:0.00}\n" +
-                        $"Game.Collision: {c.TotalSeconds / world.DeltaSeconds:0.00}\n";
-                }
-
-                return performanceText;
+            public void Update(WorldData world, PerformanceSnapshot snapshot)
+            {
+                accumulated = accumulated.Add(snapshot);
+                remaining -= world.DeltaSeconds;
+                if (remaining > 0) return;
+                var game = accumulated.Game;
+                var view = accumulated.Rendering;
+                Text =
+                    $"Objects: {game.Objects.Max:0000}\n" +
+                    $"View: {view.Frame.AverageTime.TotalSeconds / world.DeltaSeconds:0.00}\n" +
+                    $"View.Collect: {(view.StorageRead.AverageTime + view.DrawDataBuild.AverageTime).TotalSeconds / world.DeltaSeconds:0.00}\n" +
+                    $"View.Draw: {view.Drawing.AverageTime.TotalSeconds / world.DeltaSeconds:0.00}\n" +
+                    $"View.End: {view.EndDrawing.AverageTime.TotalSeconds / world.DeltaSeconds:0.00}\n" +
+                    $"Game: {game.Frame.AverageTime.TotalSeconds / world.DeltaSeconds:0.00}\n" +
+                    $"Game.Update: {game.ObjectUpdate.AverageTime.TotalSeconds / world.DeltaSeconds:0.00}\n" +
+                    $"Game.Registration: {game.Registration.AverageTime.TotalSeconds / world.DeltaSeconds:0.00}\n" +
+                    $"Game.Collision: {game.Collision.AverageTime.TotalSeconds / world.DeltaSeconds:0.00}\n";
+                accumulated = default;
+                remaining = 1f;
             }
 
             public void Clear()
             {
-                performanceDataCache = default;
-                renderingDataCache = default;
-                performanceDataCount = 0;
-                performanceTextUpdateTime = 1f;
-                performanceText = string.Empty;
+                accumulated = default;
+                remaining = 1f;
+                Text = string.Empty;
             }
         }
 
         private readonly List<GameObject> gameObjectsCopy = [];
-        private readonly PerformanceChecker performanceChecker = new();
-        private readonly RenderingProfiler profiler = new();
+        private readonly PerformanceChecker performanceChecker = new(profilers);
+        private readonly RenderingProfiler profiler = new(profilers);
+
+        internal RenderingProfileMode ProfileMode { get; set; } = RenderingProfileMode.Frame;
+        internal PerformanceSnapshot LastPerformance { get; private set; }
+
+        internal PerformanceSnapshot CollectPerformance() => LastPerformance = performanceChecker.Collect();
 
         internal DiagnosticRequestFilter RequestFilter { get; init; }
 
@@ -83,6 +109,7 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.Externals
             gameObjectsCopy.Clear();
             performanceChecker.Clear();
             profiler.Reset();
+            LastPerformance = default;
         }
 
         public ReactionEnd Open(int targetFPS, int windowWidth, int windowHeight, string windowName)
@@ -92,36 +119,35 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.Externals
             return GetEnd();
         }
 
-        public ReactionEnd NextFrame(DrawColor background, DrawSystem draw, WorldData world,
-            PerformanceData performanceData, RenderingPerformanceData renderingPerformanceData)
+        public ReactionEnd NextFrame(DrawColor background, DrawSystem draw, WorldData world)
         {
-            profiler.BeginFrame(renderingPerformanceData.GetProfileMode());
-            using (profiler.Measure(RenderingPhase.BeginDrawing))
-                Raylib.BeginDrawing();
-
+            profiler.BeginFrame(ProfileMode);
             try
             {
-                Rendering(RaylibShapeRenderer.ToColor(background), draw, world);
-#if DEBUG
-                var performanceText = performanceChecker.Update(world, performanceData, renderingPerformanceData);
-                Raylib.DrawText(performanceText, 5, 5, 18, Color.Black);
-#endif
-            }
-            finally
-            {
+                using var frame = profiler.Measure(RenderingPhase.Frame);
+                using (profiler.Measure(RenderingPhase.BeginDrawing))
+                    Raylib.BeginDrawing();
                 try
+                {
+                    Rendering(RaylibShapeRenderer.ToColor(background), draw, world);
+#if DEBUG
+                    Raylib.DrawText(performanceChecker.Text, 5, 5, 18, Color.Black);
+#endif
+                }
+                finally
                 {
                     using (profiler.Measure(RenderingPhase.EndDrawing))
                         Raylib.EndDrawing();
                 }
-                finally
-                {
-                    if (profiler.Enabled)
-                        renderingPerformanceData.SetMeasurements(profiler.GetSnapshot());
-                }
             }
-
-
+            finally
+            {
+                profiler.EndFrame();
+                var snapshot = CollectPerformance();
+#if DEBUG
+                performanceChecker.Update(world, snapshot);
+#endif
+            }
             return GetEnd();
         }
 

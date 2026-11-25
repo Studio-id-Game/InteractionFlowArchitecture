@@ -6,6 +6,8 @@ using InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.ExternalPorts;
 using InteractionFlow.Samples.ShootingGame.Aspects.Shared.Entities;
 using InteractionFlow.Samples.ShootingGame.Aspects.Shared.ExternalPorts;
 using InteractionFlow.Samples.ShootingGame.Aspects.View.Entities;
+using InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Profiling.Entities;
+using InteractionFlow.Samples.ShootingGame.Aspects.Profiling.ExternalPorts;
 using System;
 using System.Threading.Tasks;
 
@@ -15,8 +17,9 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Shared.Interactions
         IExceptionPort<Exception> exceptionPort,
         ICancellationPort cancellationPort,
         IGameObjectStorage gameObjectStorage,
-        IGameSystemReactionPort gameSystemReaction) :
-        Interaction<FlowContext>(exceptionPort, cancellationPort, gameObjectStorage, gameSystemReaction)
+        IGameSystemReactionPort gameSystemReaction,
+        IPerformanceProfilerBag profilers) :
+        Interaction<FlowContext>(exceptionPort, cancellationPort, gameObjectStorage, gameSystemReaction, profilers)
     {
         protected override ValueTask<ReactionEnd> ExecuteCoreAsync(FlowContext context)
         {
@@ -25,15 +28,22 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Shared.Interactions
 
             gameObjectStorage.GetOrCreateSafe(GameObjectId.New(id => new Enemy(id)));
 
-            var performance = new PerformanceData();
-            performance.SetGameObjectCount(gameObjectStorage.GetCountSafe());
+            profilers.SetEnabled<GameMetrics.Frame>(true);
+            profilers.SetEnabled<GameMetrics.Objects>(true);
+            profilers.SetEnabled<GameMetrics.ObjectUpdate>(true);
+            profilers.SetEnabled<GameMetrics.Collision>(true);
+            profilers.SetEnabled<GameMetrics.Registration>(true);
+            var objects = profilers.GetProfiler<GameMetrics.Objects>();
+            if (objects is not null)
+            {
+                using var count = objects.CountMeasure();
+                count.Set(gameObjectStorage.GetCountSafe());
+            }
 
             context
                 .With(player.Value)
                 .With(new Controll())
                 .With(new ControllView())
-                .With(performance)
-                .With(new RenderingPerformanceData())
                 .With(new WorldData() { DeltaSeconds = 1f / 60f, Size = new(200, 200), Pivot = new(0.5f, 0.1f) })
                 .With(new DrawSystem());
 

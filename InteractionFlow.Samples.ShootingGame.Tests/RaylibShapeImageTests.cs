@@ -78,7 +78,7 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
                 var allocationStyle = new DrawStyle.Snapshot(new(230, 100, 35, 255), new(35, 100, 220, 255), 3);
                 for (int backend = 1; backend <= 2; backend++)
                 {
-                    var profiler = new RenderingProfiler();
+                    var profiler = new RenderingProfiler(new TestProfilerBag());
                     Raylib.BeginDrawing();
                     for (int i = 0; i < 10; i++)
                         Draw(matrices[0], DrawTransform.Default, allocationShape, allocationStyle, backend, profiler);
@@ -98,7 +98,7 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
         {
             Raylib.BeginDrawing();
             Raylib.ClearBackground(new Color(50, 60, 70, 255));
-            var profiler = new RenderingProfiler();
+            var profiler = new RenderingProfiler(new TestProfilerBag());
             Draw(matrix, transform, shape, style, backend, profiler);
             // An overlapping alpha rectangle checks the restored blend state and retained drawing order.
             var overlay = new DrawShape { ShapeMode = ShapeMode.Rect, Position = new(10, 5), RectSize = new(24, 14) };
@@ -118,9 +118,10 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
             {
                 // Exercise every command through the selected path, including the overlay.
                 profiler.Reset();
-                profiler.BeginFrame(backend == 1 ? RenderingPerformanceData.ProfileMode.Off : RenderingPerformanceData.ProfileMode.SampledCalls);
+                profiler.BeginFrame(backend == 1 ? RenderingProfileMode.Off : RenderingProfileMode.SampledCalls);
                 profiler.NextCommand();
-                RaylibShapeRenderer.Draw(in matrix, style, transform, in shape, profiler);
+                try { RaylibShapeRenderer.Draw(in matrix, style, transform, in shape, profiler); }
+                finally { profiler.EndFrame(); }
             }
         }
 

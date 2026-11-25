@@ -8,7 +8,7 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.ExternalPorts
     {
         ReactionEnd Init();
 
-        ReactionEnd Update(GameObjectUpdateInfo updateInfo, GameObjectCollisionInfo collisionInfo, PerformanceData performance);
+        ReactionEnd Update(GameObjectUpdateInfo updateInfo, GameObjectCollisionInfo collisionInfo);
 
         ReactionEnd GameExit();
     }

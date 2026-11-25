@@ -9,6 +9,8 @@ using InteractionFlow.Samples.ShootingGame.Aspects.Shared.Entities;
 using InteractionFlow.Samples.ShootingGame.Aspects.Shared.Externals;
 using InteractionFlow.Samples.ShootingGame.Aspects.Shared.SystemFlows;
 using InteractionFlow.Standard.Builders;
+using InteractionFlow.Samples.ShootingGame.Aspects.Profiling.Builders;
+using InteractionFlow.Samples.ShootingGame.Aspects.View.Externals;
 using InteractionFlow.Standard.ConsoleSystem.Externals;
 using System;
 using System.Collections.Generic;
@@ -63,7 +65,7 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
         public async Task GridProfileResolvesThroughExistingGameLoop()
         {
             var builder = new ScopeBuilder();
-            builder.Apply(new GridGameplayProfile()).Apply(new SharedProfile())
+            builder.Apply(new GridGameplayProfile()).Apply(new SharedProfile()).Apply(new ProfilingProfile())
                 .UseFunction<IExceptionPort<Exception>, ConsoleExceptionHandling>()
                 .UseFunction<ICancellationPort, ConsoleCancellationHandling>();
             using var scope = builder.BuildScope();
@@ -72,15 +74,12 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
             using var context = new FlowContext();
             var initialized = await init.ExecuteAsync(context);
             Assert.False(initialized.HasException, initialized.Exception?.ToString());
-            Assert.Equal(RenderingPerformanceData.ProfileMode.Frame,
-                context.GetRequired<RenderingPerformanceData>().GetProfileMode());
-            Assert.Equal(default, context.GetRequired<RenderingPerformanceData>().GetSnapshot());
             var gameTask = game.ExecuteAsync(context);
             context.GetRequired<Controll>().Write(default, false, false, false, true);
             var end = await gameTask.WaitAsync(TimeSpan.FromSeconds(3), TestContext.Current.CancellationToken);
             Assert.False(end.HasException, end.Exception?.ToString());
             Assert.True(context.GetRequired<ControllView>().Read().Close);
-            Assert.True(context.GetRequired<PerformanceData>().GetSnapshot().CollisionTime > TimeSpan.Zero);
+
         }
 
         [Theory]
@@ -102,11 +101,14 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
                 }
             });
             var parent = (Probe)storage.GetOrCreateSafe(parentId).Value!;
-            var system = new GridGameSystemReaction(storage);
+            var bag = new TestProfilerBag();
+            bag.EnableGame();
+            var reader = new RayLibWindow(storage, bag);
+            var system = new GridGameSystemReaction(storage, bag);
             var info = new GameObjectUpdateInfo(world, new Controll());
-            var performance = new PerformanceData();
 
-            var end = system.Update(info, new GameObjectCollisionInfo(world), performance);
+
+            var end = system.Update(info, new GameObjectCollisionInfo(world));
 
             Assert.Equal(fail, end.HasException);
             Assert.Empty(events);
@@ -114,8 +116,9 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
             if (fail)
             {
                 Assert.Null(child);
-                Assert.Equal(TimeSpan.Zero, performance.GetSnapshot().CollisionTime);
-                Assert.Equal(TimeSpan.Zero, performance.GetSnapshot().ObjectRegistrationTime);
+                var failed = reader.CollectPerformance().Game;
+                Assert.Equal(TimeSpan.Zero, failed.Collision.TotalTime);
+                Assert.Equal(TimeSpan.Zero, failed.Registration.TotalTime);
             }
             else
             {
@@ -124,7 +127,7 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
             }
 
             parent.Updating = null;
-            end = system.Update(info, new GameObjectCollisionInfo(world), performance);
+            end = system.Update(info, new GameObjectCollisionInfo(world));
             Assert.False(end.HasException, end.Exception?.ToString());
             Assert.Equal(fail ? 1 : 2, storage.GetCountSafe());
             if (!fail)
@@ -144,14 +147,17 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
                 });
                 storage.GetOrCreateSafe(id).ThrowIfError();
             }
-            IGameSystemReactionPort system = grid ? new GridGameSystemReaction(storage) : new GameSystemReaction(storage);
+            var bag = new TestProfilerBag();
+            bag.EnableGame();
+            var reader = new RayLibWindow(storage, bag);
+            IGameSystemReactionPort system = grid ? new GridGameSystemReaction(storage, bag) : new GameSystemReaction(storage, bag);
             var info = new GameObjectUpdateInfo(world, new Controll());
-            var performance = new PerformanceData();
+
             for (int frame = 0; frame < 3; frame++)
             {
-                var end = system.Update(info, new GameObjectCollisionInfo(world), performance);
+                var end = system.Update(info, new GameObjectCollisionInfo(world));
                 Assert.False(end.HasException, end.Exception?.ToString());
-                Assert.True(performance.GetSnapshot().CollisionTime > TimeSpan.Zero);
+                Assert.True(reader.CollectPerformance().Game.Collision.TotalTime > TimeSpan.Zero);
                 if (frame == 1)
                     system.ForceResetMemoryState();
             }

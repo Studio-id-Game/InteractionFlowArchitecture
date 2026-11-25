@@ -143,6 +143,10 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Profiling.Entities
 
         public readonly record struct TimeSnapshot(long SampleCount, long MinTicks, long MaxTicks, long TotalTicks)
         {
+            public TimeSnapshot Add(TimeSnapshot other) => SampleCount == 0 ? other : other.SampleCount == 0 ? this : new(
+                SampleCount + other.SampleCount, Math.Min(MinTicks, other.MinTicks),
+                Math.Max(MaxTicks, other.MaxTicks), TotalTicks + other.TotalTicks);
+
             private static readonly double spt = 1.0 / Stopwatch.Frequency;
 
             public TimeSpan TotalTime => TimeSpan.FromSeconds(TotalTicks * spt);
@@ -153,6 +157,9 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Profiling.Entities
 
         public readonly record struct CountSnapshot(long SampleCount, long Min, long Max, long Total)
         {
+            public CountSnapshot Add(CountSnapshot other) => SampleCount == 0 ? other : other.SampleCount == 0 ? this : new(
+                SampleCount + other.SampleCount, Math.Min(Min, other.Min), Math.Max(Max, other.Max), Total + other.Total);
+
             public double Average => SampleCount == 0 ? 0.0 : (double)Total / SampleCount;
         }
 

@@ -9,7 +9,10 @@ using InteractionFlow.Samples.ShootingGame.Aspects.Shared.Builders;
 using InteractionFlow.Samples.ShootingGame.Aspects.Shared.Externals;
 using InteractionFlow.Samples.ShootingGame.Aspects.Shared.SystemFlows;
 using InteractionFlow.Core.ExternalPorts;
+using InteractionFlow.Samples.ShootingGame.Aspects.Shared.ExternalPorts;
 using InteractionFlow.Standard.Builders;
+using InteractionFlow.Samples.ShootingGame.Aspects.Profiling.Builders;
+using Microsoft.Extensions.DependencyInjection;
 using InteractionFlow.Standard.ConsoleSystem.Externals;
 using System;
 using System.Collections.Generic;
@@ -52,7 +55,7 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
         public void NewObjectsAreRegisteredAfterCollisionsAndUpdatedNextFrame()
         {
             using var storage = new GameObjectStorage();
-            var system = new GameSystemReaction(storage);
+            var system = new GameSystemReaction(storage, new PerformanceProfilerBagNull());
             var info = new GameObjectUpdateInfo(world, new Controll());
             var events = new List<string>();
             Probe? child = null;
@@ -94,7 +97,7 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
         public void AllObjectsAndFramesReuseTheSameAdditionsBuffer()
         {
             using var storage = new GameObjectStorage();
-            var system = new GameSystemReaction(storage);
+            var system = new GameSystemReaction(storage, new PerformanceProfilerBagNull());
             var info = new GameObjectUpdateInfo(world, new Controll());
             List<GameObjectId>? buffer = null;
             var frames = 0;
@@ -125,7 +128,7 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
         public void LifecycleCallbacksCanRequestObjects(GameObjectLifeTime state)
         {
             using var storage = new GameObjectStorage();
-            var system = new GameSystemReaction(storage);
+            var system = new GameSystemReaction(storage, new PerformanceProfilerBagNull());
             var info = new GameObjectUpdateInfo(world, new Controll());
             var parent = Register(storage, new ProbeIdFactory());
             parent.AdvanceTo(state, info);
@@ -146,7 +149,7 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
         public void FailedUpdatesDiscardPendingRequests()
         {
             using var storage = new GameObjectStorage();
-            var system = new GameSystemReaction(storage);
+            var system = new GameSystemReaction(storage, new PerformanceProfilerBagNull());
             var info = new GameObjectUpdateInfo(world, new Controll());
             var created = false;
             var parent = Register(storage, new ProbeIdFactory((_, additions) =>
@@ -159,7 +162,7 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
                 throw new InvalidOperationException("Update failed.");
             }));
 
-            var end = system.Update(info, new GameObjectCollisionInfo(world), new PerformanceData());
+            var end = system.Update(info, new GameObjectCollisionInfo(world));
             Assert.True(end.HasException);
             Assert.False(created);
             parent.Updating = (_, additions) => Assert.Empty(additions);
@@ -173,7 +176,7 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
             using var storage = new GameObjectStorage();
             var id = GameObjectId.New<Player>(id => new Player(id));
             var player = Assert.IsType<Player>(storage.GetOrCreateSafe(id).Value);
-            var system = new GameSystemReaction(storage);
+            var system = new GameSystemReaction(storage, new PerformanceProfilerBagNull());
             var input = new Controll();
             var info = new GameObjectUpdateInfo(world, input);
             // Complete creation and advance the living timer before testing a ready shot.
@@ -202,14 +205,14 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
         public async Task GameLoopPreservesExitQueuedBeforeStartup()
         {
             using var storage = new GameObjectStorage();
-            var system = new GameSystemReaction(storage);
+            var system = new GameSystemReaction(storage, new PerformanceProfilerBagNull());
             var exceptions = new ConsoleExceptionHandling();
             var cancellation = new ConsoleCancellationHandling();
-            var loop = new GameLoop(new GameUpdate(exceptions, cancellation, system, storage),
+            var loop = new GameLoop(new GameUpdate(exceptions, cancellation, system, storage, new PerformanceProfilerBagNull()),
                 new GameExit(exceptions, cancellation, system));
             var input = new Controll();
             var view = new ControllView();
-            using var context = new FlowContext().With(world).With(input).With(view).With(new PerformanceData());
+            using var context = new FlowContext().With(world).With(input).With(view);
             input.Write(default, false, false, false, true);
 
             var end = await loop.ExecuteAsync(context).WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
@@ -221,7 +224,7 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
         public async Task ProfilesResolveGameLoopWithoutPlayerReaction()
         {
             var builder = new ScopeBuilder();
-            builder.Apply(new GameplayProfile()).Apply(new SharedProfile())
+            builder.Apply(new GameplayProfile()).Apply(new SharedProfile()).Apply(new ProfilingProfile(useNullProfiler: true))
                 .UseFunction<IExceptionPort<Exception>, ConsoleExceptionHandling>()
                 .UseFunction<ICancellationPort, ConsoleCancellationHandling>();
             using var scope = builder.BuildScope();
@@ -230,7 +233,7 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
             using var context = new FlowContext();
             var initialized = await init.ExecuteAsync(context);
             Assert.False(initialized.HasException, initialized.Exception?.ToString());
-            Assert.Equal(2, context.GetRequired<PerformanceData>().GetSnapshot().GameObjectCount);
+            Assert.Equal(2, scope.GetRequiredService<IGameObjectStorage>().GetCountSafe());
             context.GetRequired<Controll>().Write(default, false, false, false, true);
 
             var end = await game.ExecuteAsync(context).WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
@@ -241,7 +244,7 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
         private static void RunFrame(GameSystemReaction system, GameObjectUpdateInfo info)
         {
             info.UpdateControll();
-            var end = system.Update(info, new GameObjectCollisionInfo(info.World), new PerformanceData());
+            var end = system.Update(info, new GameObjectCollisionInfo(info.World));
             Assert.False(end.HasException, end.Exception?.ToString());
         }
 

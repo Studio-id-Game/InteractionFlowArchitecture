@@ -28,7 +28,7 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
         public static bool IsEnabled => Environment.GetEnvironmentVariable("SHOOTING_ENEMY_CAPACITY") == "1";
         private static readonly WorldData world = new(new(200, 200), new(0.5f, 0.1f), 1f / 60);
         private readonly record struct GameFrame(double ElapsedMs, double CollisionMs);
-        private readonly record struct ViewFrame(long Start, long End, RenderingPerformanceData.Snapshot Rendering);
+        private readonly record struct ViewFrame(long Start, long End, PerformanceSnapshot Performance);
 
         [Fact(Skip = "Opt-in Release test with a real Raylib window.", SkipUnless = nameof(IsEnabled))]
         public async Task MeasureCapacity()
@@ -48,7 +48,7 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
             using var summary = new StreamWriter(path);
             using var raw = new StreamWriter(path + ".frames.csv");
             using var rendering = new StreamWriter(path + ".rendering.csv");
-            rendering.WriteLine("enemies,trial,profile_mode,frame,begin_ms,storage_ms,build_ms,drawing_ms,end_ms,lookup_sample_ms,matrix_sample_ms,geometry_sample_ms,submission_sample_ms,blend_sample_ms,commands,sampled_commands,fill_calls,line_calls,blend_calls,edge_sample_ms,fill_sample_ms,line_sample_ms,sampled_edges,sampled_fill_calls,sampled_line_calls,request_filter");
+            rendering.WriteLine("enemies,trial,profile_mode,frame,begin_ms,storage_ms,build_ms,drawing_ms,end_ms,lookup_sample_ms,matrix_sample_ms,geometry_sample_ms,submission_sample_ms,blend_sample_ms,commands,sampled_commands,fill_calls,line_calls,blend_calls,edge_sample_ms,fill_sample_ms,line_sample_ms,sampled_edges,sampled_fill_calls,sampled_line_calls,request_filter,game_frames,game_collision_samples,game_collision_ms");
             summary.WriteLine("enemies,trial,game_frames,game_fps,game_p90_ms,game_budget_pass_percent,collision_mean_ms,view_frames,view_fps,view_p90_ms,pass54,profile_mode,view_target_fps,request_filter");
             raw.WriteLine("enemies,trial,loop,frame,elapsed_ms,collision_ms");
             for (int trial = 0; trial < trials; trial++)
@@ -56,7 +56,7 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
                 for (int filterIndex = 0; filterIndex < filters.Length; filterIndex++)
                     foreach (var text in counts)
                         await RunCase(int.Parse(text), trial, frames, summary, raw, rendering,
-                            Enum.Parse<RenderingPerformanceData.ProfileMode>(modes[(modeIndex + trial) % modes.Length]),
+                            Enum.Parse<RenderingProfileMode>(modes[(modeIndex + trial) % modes.Length]),
                             Enum.Parse<RayLibWindow.DiagnosticRequestFilter>(filters[(filterIndex + trial) % filters.Length]));
 #endif
         }
@@ -85,7 +85,7 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
         }
 
         private static async Task RunCase(int count, int trial, int sampleCount, StreamWriter summary, StreamWriter raw,
-            StreamWriter rendering, RenderingPerformanceData.ProfileMode mode, RayLibWindow.DiagnosticRequestFilter filter)
+            StreamWriter rendering, RenderingProfileMode mode, RayLibWindow.DiagnosticRequestFilter filter)
         {
             using var storage = new GameObjectStorage();
             var playerId = GameObjectId.New<Player>(id => new Player(id));
@@ -99,15 +99,19 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
 
             var exceptions = new ConsoleExceptionHandling();
             var cancellation = new ConsoleCancellationHandling();
-            var performance = new PerformanceData();
-            var renderingPerformance = new RenderingPerformanceData();
-            renderingPerformance.SetProfileMode(mode);
+            var useNullProfiler = Environment.GetEnvironmentVariable("SHOOTING_PROFILER_NULL") == "1";
+            IPerformanceProfilerBag bag = useNullProfiler ? new PerformanceProfilerBagNull() : new PerformanceProfilerBag();
+            bag.SetEnabled<GameMetrics.Frame>(true);
+            bag.SetEnabled<GameMetrics.Objects>(true);
+            bag.SetEnabled<GameMetrics.ObjectUpdate>(true);
+            bag.SetEnabled<GameMetrics.Collision>(true);
+            bag.SetEnabled<GameMetrics.Registration>(true);
             var input = new Controll();
             var updateInfo = new GameObjectUpdateInfo(world, input);
-            using var context = new FlowContext().With(world).With(input).With(performance).With(renderingPerformance)
+            using var context = new FlowContext().With(world).With(input)
                 .With(updateInfo).With(new GameObjectCollisionInfo(world)).With(new DrawSystem());
-            var update = new GameUpdate(exceptions, cancellation, new GridGameSystemReaction(storage), storage);
-            var window = new RayLibWindow(storage) { RequestFilter = filter };
+            var update = new GameUpdate(exceptions, cancellation, new GridGameSystemReaction(storage, bag), storage, bag);
+            var window = new RayLibWindow(storage, bag) { RequestFilter = filter, ProfileMode = mode };
             var open = new ViewOpen(exceptions, cancellation, window);
             var view = new ViewUpdate(exceptions, cancellation, new BenchmarkInput(), window);
             var close = new ViewClose(exceptions, cancellation, window);
@@ -137,9 +141,8 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
                         if (end.HasException)
                             throw new InvalidOperationException("Game update failed.", end.Exception);
                         var elapsed = Stopwatch.GetElapsedTime(started);
-                        performance.SetGameFrameTime(elapsed);
                         if (frame >= 0)
-                            gameFrames[frame] = new(elapsed.TotalMilliseconds, performance.GetSnapshot().CollisionTime.TotalMilliseconds);
+                            gameFrames[frame] = new(elapsed.TotalMilliseconds, 0);
                     }
                     Volatile.Write(ref measurementEnd, Stopwatch.GetTimestamp());
                 });
@@ -150,10 +153,9 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
                     var finished = Stopwatch.GetTimestamp();
                     if (end.HasException)
                         throw new InvalidOperationException("View update failed.", end.Exception);
-                    performance.SetViewFrameTime(Stopwatch.GetElapsedTime(started, finished));
                     var sampleStart = Volatile.Read(ref measurementStart);
                     if (sampleStart > 0 && started >= sampleStart)
-                        viewFrames.Add(new(started, finished, renderingPerformance.GetSnapshot()));
+                        viewFrames.Add(new(started, finished, window.LastPerformance));
                 }
                 await gameTask;
             }
@@ -174,12 +176,12 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
 
             var gameDurations = new double[sampleCount];
             double collisions = 0;
+            long collisionSamples = 0;
             int withinBudget = 0;
             for (int i = 0; i < gameFrames.Length; i++)
             {
                 var frame = gameFrames[i];
                 gameDurations[i] = frame.ElapsedMs;
-                collisions += frame.CollisionMs;
                 if (frame.ElapsedMs <= 1000d / 60) withinBudget++;
                 raw.WriteLine(FormattableString.Invariant($"{count},{trial},game,{i},{frame.ElapsedMs:F6},{frame.CollisionMs:F6}"));
             }
@@ -189,26 +191,29 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
             foreach (var frame in viewFrames)
             {
                 if (frame.End > measurementEnd) continue;
-                var r = frame.Rendering;
-                if (mode == RenderingPerformanceData.ProfileMode.AllShapes)
-                    Assert.Equal(r.Commands, r.SampledCommands);
-                if (mode == RenderingPerformanceData.ProfileMode.SampledCalls)
+                var r = frame.Performance.Rendering;
+                collisions += frame.Performance.Game.Collision.TotalTime.TotalMilliseconds;
+                collisionSamples += frame.Performance.Game.Collision.SampleCount;
+                if (!useNullProfiler && mode == RenderingProfileMode.AllShapes)
+                    Assert.Equal(r.Commands.Total, r.Lookup.SampleCount);
+                if (!useNullProfiler && mode == RenderingProfileMode.SampledCalls)
                 {
-                    Assert.Equal(r.SampledCommands * 32, r.SampledEdges);
-                    Assert.Equal(hasFill ? r.SampledEdges : 0, r.SampledFillCalls);
-                    Assert.Equal(hasLine ? r.SampledEdges : 0, r.SampledLineCalls);
-                    Assert.True(r.SampledSubmissionTime >= r.SampledEdgeTime + r.SampledFillTime + r.SampledLineTime);
+                    Assert.Equal(r.Lookup.SampleCount * 32, r.Edge.SampleCount);
+                    Assert.Equal(hasFill ? r.Edge.SampleCount : 0, r.Fill.SampleCount);
+                    Assert.Equal(hasLine ? r.Edge.SampleCount : 0, r.Line.SampleCount);
+                    Assert.True(r.Submission.TotalTime >= r.Edge.TotalTime + r.Fill.TotalTime + r.Line.TotalTime);
                 }
-                if (mode != RenderingPerformanceData.ProfileMode.Off)
+                if (!useNullProfiler && mode != RenderingProfileMode.Off)
                 {
-                    Assert.Equal(1, r.Frames);
-                    Assert.Equal(count + 1, r.Commands);
-                    Assert.Equal(hasFill ? (count + 1) * 32 : 0, r.FillCalls);
-                    Assert.Equal(hasLine ? (count + 1) * 32 : 0, r.LineCalls);
-                    Assert.Equal((count + 1) * 2, r.BlendCalls);
+                    Assert.Equal(1, r.Frame.SampleCount);
+                    Assert.Equal(count + 1, r.Commands.Total);
+                    Assert.Equal(hasFill ? (count + 1) * 32 : 0, r.FillCalls.Total);
+                    Assert.Equal(hasLine ? (count + 1) * 32 : 0, r.LineCalls.Total);
+                    Assert.Equal((count + 1) * 2, r.BlendCalls.Total);
                 }
+                if (useNullProfiler || mode == RenderingProfileMode.Off) Assert.Equal(default, r);
                 rendering.WriteLine(FormattableString.Invariant(
-                    $"{count},{trial},{mode},{viewDurations.Count},{r.BeginDrawingTime.TotalMilliseconds:F6},{r.StorageReadTime.TotalMilliseconds:F6},{r.DrawDataBuildTime.TotalMilliseconds:F6},{r.DrawingTime.TotalMilliseconds:F6},{r.EndDrawingTime.TotalMilliseconds:F6},{r.SampledLookupTime.TotalMilliseconds:F6},{r.SampledShapeMatrixTime.TotalMilliseconds:F6},{r.SampledGeometryTime.TotalMilliseconds:F6},{r.SampledSubmissionTime.TotalMilliseconds:F6},{r.SampledBlendTime.TotalMilliseconds:F6},{r.Commands},{r.SampledCommands},{r.FillCalls},{r.LineCalls},{r.BlendCalls},{r.SampledEdgeTime.TotalMilliseconds:F6},{r.SampledFillTime.TotalMilliseconds:F6},{r.SampledLineTime.TotalMilliseconds:F6},{r.SampledEdges},{r.SampledFillCalls},{r.SampledLineCalls},{filter}"));
+                    $"{count},{trial},{mode},{viewDurations.Count},{r.BeginDrawing.TotalTime.TotalMilliseconds:F6},{r.StorageRead.TotalTime.TotalMilliseconds:F6},{r.DrawDataBuild.TotalTime.TotalMilliseconds:F6},{r.Drawing.TotalTime.TotalMilliseconds:F6},{r.EndDrawing.TotalTime.TotalMilliseconds:F6},{r.Lookup.TotalTime.TotalMilliseconds:F6},{r.ShapeMatrix.TotalTime.TotalMilliseconds:F6},{r.Geometry.TotalTime.TotalMilliseconds:F6},{r.Submission.TotalTime.TotalMilliseconds:F6},{r.Blend.TotalTime.TotalMilliseconds:F6},{r.Commands.Total},{r.Lookup.SampleCount},{r.FillCalls.Total},{r.LineCalls.Total},{r.BlendCalls.Total},{r.Edge.TotalTime.TotalMilliseconds:F6},{r.Fill.TotalTime.TotalMilliseconds:F6},{r.Line.TotalTime.TotalMilliseconds:F6},{r.Edge.SampleCount},{r.Fill.SampleCount},{r.Line.SampleCount},{filter},{frame.Performance.Game.Frame.SampleCount},{frame.Performance.Game.Collision.SampleCount},{frame.Performance.Game.Collision.TotalTime.TotalMilliseconds:F6}"));
                 var elapsed = Stopwatch.GetElapsedTime(frame.Start, frame.End).TotalMilliseconds;
                 raw.WriteLine(FormattableString.Invariant($"{count},{trial},view,{viewDurations.Count},{elapsed:F6},0"));
                 viewDurations.Add(elapsed);
@@ -220,7 +225,7 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
             Array.Sort(gameDurations);
             viewDurations.Sort();
             summary.WriteLine(FormattableString.Invariant(
-                $"{count},{trial},{sampleCount},{gameFps:F6},{gameDurations[(int)Math.Ceiling(sampleCount * 0.9) - 1]:F6},{withinBudget * 100d / sampleCount:F3},{collisions / sampleCount:F6},{viewDurations.Count},{viewFps:F6},{viewDurations[(int)Math.Ceiling(viewDurations.Count * 0.9) - 1]:F6},{gameFps >= 54 && viewFps >= 54},{mode},{viewTargetFps},{filter}"));
+                $"{count},{trial},{sampleCount},{gameFps:F6},{gameDurations[(int)Math.Ceiling(sampleCount * 0.9) - 1]:F6},{withinBudget * 100d / sampleCount:F3},{(collisionSamples == 0 ? 0 : collisions / collisionSamples):F6},{viewDurations.Count},{viewFps:F6},{viewDurations[(int)Math.Ceiling(viewDurations.Count * 0.9) - 1]:F6},{gameFps >= 54 && viewFps >= 54},{mode},{viewTargetFps},{filter}"));
             summary.Flush();
             raw.Flush();
             rendering.Flush();

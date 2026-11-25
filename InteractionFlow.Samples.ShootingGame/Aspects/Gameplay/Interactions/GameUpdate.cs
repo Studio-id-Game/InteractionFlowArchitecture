@@ -4,6 +4,8 @@ using InteractionFlow.Core.Interactions;
 using InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.ExternalPorts;
 using InteractionFlow.Samples.ShootingGame.Aspects.Shared.Entities;
 using InteractionFlow.Samples.ShootingGame.Aspects.Shared.ExternalPorts;
+using InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Profiling.Entities;
+using InteractionFlow.Samples.ShootingGame.Aspects.Profiling.ExternalPorts;
 using System;
 using System.Threading.Tasks;
 
@@ -13,19 +15,25 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Interactions
         IExceptionPort<Exception> exceptionPort,
         ICancellationPort cancellationPort,
         IGameSystemReactionPort gameSystemReaction,
-        IGameObjectStorage gameObjectStorage) :
-        Interaction(exceptionPort, cancellationPort, gameSystemReaction, gameObjectStorage)
+        IGameObjectStorage gameObjectStorage,
+        IPerformanceProfilerBag profilers) :
+        Interaction(exceptionPort, cancellationPort, gameSystemReaction, gameObjectStorage, profilers)
     {
         protected override async ValueTask<ReactionEnd> ExecuteCoreAsync(IFlowContext context)
         {
+            using var frame = profilers.GetProfiler<GameMetrics.Frame>()?.TimeMeasure() ?? default;
             var updateInfo = context.GetRequired<GameObjectUpdateInfo>();
             var timer = Task.Delay(updateInfo.World.DeltaMillisecond, context.Cancellation.GetToken());
 
             var collisionInfo = context.GetRequired<GameObjectCollisionInfo>();
-            var performance = context.GetRequired<PerformanceData>();
 
-            var end = gameSystemReaction.Update(updateInfo, collisionInfo, performance);
-            performance.SetGameObjectCount(gameObjectStorage.GetCountSafe());
+            var end = gameSystemReaction.Update(updateInfo, collisionInfo);
+            var objects = profilers.GetProfiler<GameMetrics.Objects>();
+            if (objects is not null)
+            {
+                using var count = objects.CountMeasure();
+                count.Set(gameObjectStorage.GetCountSafe());
+            }
 
             try
             {

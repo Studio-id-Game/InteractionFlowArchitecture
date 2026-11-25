@@ -6,11 +6,12 @@ using InteractionFlow.Samples.ShootingGame.Aspects.Shared.Entities;
 using InteractionFlow.Samples.ShootingGame.Aspects.Shared.ExternalPorts;
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
+using InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Profiling.Entities;
+using InteractionFlow.Samples.ShootingGame.Aspects.Profiling.ExternalPorts;
 
 namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Externals
 {
-    internal sealed class GameSystemReaction(IGameObjectStorage gameObjectStorage) : Reaction(gameObjectStorage), IGameSystemReactionPort
+    internal sealed class GameSystemReaction(IGameObjectStorage gameObjectStorage, IPerformanceProfilerBag profilers) : Reaction(gameObjectStorage, profilers), IGameSystemReactionPort
     {
         private readonly List<GameObject> gameObjectsCopy = [];
         private readonly List<GameObjectId> additions = [];
@@ -34,11 +35,11 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Externals
             return GetEnd();
         }
 
-        public ReactionEnd Update(GameObjectUpdateInfo updateInfo, GameObjectCollisionInfo collisionInfo, PerformanceData performance)
+        public ReactionEnd Update(GameObjectUpdateInfo updateInfo, GameObjectCollisionInfo collisionInfo)
         {
-            TimeSpan objectUpdateTime = default;
-            TimeSpan collisionTime = default;
-            TimeSpan objectRegistrationTime = default;
+            var updating = profilers.GetProfiler<GameMetrics.ObjectUpdate>();
+            var collision = profilers.GetProfiler<GameMetrics.Collision>();
+            var registration = profilers.GetProfiler<GameMetrics.Registration>();
             try
             {
                 additions.Clear();
@@ -47,40 +48,19 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Externals
                     .Then(arg =>
                     {
                         (updateInfo, collisionInfo) = arg;
-                        var started = Stopwatch.GetTimestamp();
-                        try
-                        {
-                            return UpdateObjects(updateInfo).WithValue(arg);
-                        }
-                        finally
-                        {
-                            objectUpdateTime = Stopwatch.GetElapsedTime(started);
-                        }
+                        using var measurement = updating?.TimeMeasure() ?? default;
+                        return UpdateObjects(updateInfo).WithValue(arg);
                     })
                     .Then(arg =>
                     {
                         (updateInfo, collisionInfo) = arg;
-                        var started = Stopwatch.GetTimestamp();
-                        try
-                        {
-                            return UpdateCollision(collisionInfo).WithValue(arg);
-                        }
-                        finally
-                        {
-                            collisionTime = Stopwatch.GetElapsedTime(started);
-                        }
+                        using var measurement = collision?.TimeMeasure() ?? default;
+                        return UpdateCollision(collisionInfo).WithValue(arg);
                     })
                     .Then(_ =>
                     {
-                        var started = Stopwatch.GetTimestamp();
-                        try
-                        {
-                            return AddObjects();
-                        }
-                        finally
-                        {
-                            objectRegistrationTime = Stopwatch.GetElapsedTime(started);
-                        }
+                        using var measurement = registration?.TimeMeasure() ?? default;
+                        return AddObjects();
                     });
 
                 return GetEnd(result);
@@ -92,7 +72,6 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Externals
             finally
             {
                 additions.Clear();
-                performance.SetGameProcessingTimes(objectUpdateTime, collisionTime, objectRegistrationTime);
             }
 
 

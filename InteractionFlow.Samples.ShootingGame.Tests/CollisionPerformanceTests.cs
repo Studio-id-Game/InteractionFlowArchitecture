@@ -2,6 +2,7 @@ using InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.ExternalPorts;
 using InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Externals;
 using InteractionFlow.Samples.ShootingGame.Aspects.Shared.Entities;
 using InteractionFlow.Samples.ShootingGame.Aspects.Shared.Externals;
+using InteractionFlow.Samples.ShootingGame.Aspects.View.Externals;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -102,6 +103,7 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
 
         private static Measurement Measure(Fixture fixture, int frames)
         {
+            fixture.Collect();
             double collisionMs = 0;
             double updateMs = 0;
             var allocated = GC.GetAllocatedBytesForCurrentThread();
@@ -110,7 +112,7 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
                 var started = Stopwatch.GetTimestamp();
                 fixture.Step();
                 updateMs += Stopwatch.GetElapsedTime(started).TotalMilliseconds;
-                collisionMs += fixture.Performance.GetSnapshot().CollisionTime.TotalMilliseconds;
+                collisionMs += fixture.Collect().Game.Collision.AverageTime.TotalMilliseconds;
             }
             return new(collisionMs / frames, updateMs / frames,
                 (GC.GetAllocatedBytesForCurrentThread() - allocated) / (double)frames);
@@ -130,7 +132,9 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
             private readonly GameObjectUpdateInfo update = new(world, new Controll());
             private readonly GameObjectCollisionInfo collision = new(world);
             private readonly List<Probe> objects = [];
-            public PerformanceData Performance { get; } = new();
+            private readonly PerformanceProfilerBag bag = new();
+            private readonly RayLibWindow window;
+            public PerformanceSnapshot Collect() => window.CollectPerformance();
             public long Frames { get; private set; }
             public long Hits
             {
@@ -149,12 +153,16 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
                     var id = GameObjectId.New<Probe>(id => new Probe(id) { Position = position });
                     objects.Add((Probe)storage.GetOrCreateSafe(id).Value!);
                 }
-                system = grid ? new GridGameSystemReaction(storage) : new GameSystemReaction(storage);
+                bag.SetEnabled<GameMetrics.ObjectUpdate>(true);
+                bag.SetEnabled<GameMetrics.Collision>(true);
+                bag.SetEnabled<GameMetrics.Registration>(true);
+                window = new RayLibWindow(storage, bag);
+                system = grid ? new GridGameSystemReaction(storage, bag) : new GameSystemReaction(storage, bag);
             }
 
             public void Step()
             {
-                var end = system.Update(update, collision, Performance);
+                var end = system.Update(update, collision);
                 if (end.HasException) throw new InvalidOperationException("Benchmark update failed.", end.Exception);
                 Frames++;
             }

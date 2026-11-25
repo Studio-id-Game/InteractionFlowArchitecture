@@ -32,9 +32,7 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.Interactions
                 {
                     var drawSystem = context.GetRequired<DrawSystem>();
                     var world = context.GetRequired<WorldData>();
-                    var performanceData = context.GetRequired<PerformanceData>();
-                    var renderingPerformanceData = context.GetRequired<RenderingPerformanceData>();
-                    return window.NextFrame(background, drawSystem, world, performanceData, renderingPerformanceData).AsResult();
+                    return window.NextFrame(background, drawSystem, world).AsResult();
                 })
                 .Resolve(v => v, e => throw e);
 

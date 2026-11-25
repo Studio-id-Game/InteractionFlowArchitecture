@@ -1,4 +1,5 @@
 using InteractionFlow.Core.Entities.Contexts;
+using InteractionFlow.Samples.ShootingGame.Aspects.View.Externals;
 using InteractionFlow.Core.Externals;
 using InteractionFlow.Core.ResultAPI.Entities;
 using InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Externals;
@@ -25,131 +26,104 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
         private static readonly WorldData world = new(new(200, 200), new(0.5f, 0.5f), 0.03f);
 
         [Fact]
-        public async Task GameLoopRecordsFrameIncludingWaitAndCountAfterAdditions()
+        public async Task GameLoopRecordsWaitAndObjectCountThroughWindowConsumer()
         {
             using var storage = new GameObjectStorage();
+            var bag = new TestProfilerBag();
+            bag.EnableGame();
             var input = new Controll();
             var view = new ControllView();
-            var performance = new PerformanceData();
-            performance.SetViewFrameTime(TimeSpan.FromMilliseconds(7));
-            var childId = GameObjectId.New<FrameProbe>(id => new FrameProbe(id, null));
-            var parentId = GameObjectId.New<FrameProbe>(id => new FrameProbe(id, additions =>
+            var child = GameObjectId.New<FrameProbe>(id => new FrameProbe(id, null));
+            storage.GetOrCreateSafe(GameObjectId.New<FrameProbe>(id => new FrameProbe(id, additions =>
             {
-                additions.Add(childId);
+                additions.Add(child);
                 input.Write(default, false, false, false, true);
-            }));
-            storage.GetOrCreateSafe(parentId).ThrowIfError();
-            var loop = CreateGameLoop(storage);
-            using var context = new FlowContext().With(world).With(input).With(view).With(performance);
-
-            var end = await loop.ExecuteAsync(context).WaitAsync(TimeSpan.FromSeconds(3), TestContext.Current.CancellationToken);
-
+            }))).ThrowIfError();
+            using var context = new FlowContext().With(world).With(input).With(view);
+            var end = await CreateGameLoop(storage, bag).ExecuteAsync(context).WaitAsync(TimeSpan.FromSeconds(3), TestContext.Current.CancellationToken);
             Assert.False(end.HasException, end.Exception?.ToString());
-            var snapshot = performance.GetSnapshot();
-            Assert.True(snapshot.GameFrameTime >= TimeSpan.FromMilliseconds(10), snapshot.GameFrameTime.ToString());
-            Assert.Equal(TimeSpan.FromMilliseconds(7), snapshot.ViewFrameTime);
-            Assert.Equal(2, snapshot.GameObjectCount);
-            Assert.Equal(storage.GetCountSafe(), snapshot.GameObjectCount);
-            Assert.Equal(GameObjectLifeTime.Awaik, storage.GetOrCreateSafe(childId).Value!.State);
+            var reader = new RayLibWindow(storage, bag);
+            var snapshot = reader.CollectPerformance().Game;
+            Assert.True(snapshot.Frame.AverageTime >= TimeSpan.FromMilliseconds(10));
+            Assert.Equal(2, snapshot.Objects.Max);
+            Assert.Equal(GameObjectLifeTime.Awaik, storage.GetOrCreateSafe(child).Value!.State);
             Assert.True(view.Read().Close);
+            Assert.Equal(0, reader.CollectPerformance().Game.Frame.SampleCount);
+            Assert.Equal(1, snapshot.Frame.SampleCount);
         }
 
         [Fact]
-        public async Task FailedGameFramePublishesTimeAndCurrentCount()
+        public async Task FailedUpdateRecordsExecutedStagesOnly()
         {
             using var storage = new GameObjectStorage();
-            var id = GameObjectId.New<FrameProbe>(id => new FrameProbe(id,
-                _ => throw new InvalidOperationException("Expected update failure.")));
-            storage.GetOrCreateSafe(id).ThrowIfError();
-            var performance = new PerformanceData();
-            performance.SetGameProcessingTimes(TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
+            storage.GetOrCreateSafe(GameObjectId.New<FrameProbe>(id => new FrameProbe(id,
+                _ => throw new InvalidOperationException("Expected update failure.")))).ThrowIfError();
+            var bag = new TestProfilerBag();
+            bag.EnableGame();
             var view = new ControllView();
-            using var context = new FlowContext().With(world).With(new Controll()).With(view).With(performance);
-
-            var end = await CreateGameLoop(storage).ExecuteAsync(context)
-                .WaitAsync(TimeSpan.FromSeconds(3), TestContext.Current.CancellationToken);
-
+            using var context = new FlowContext().With(world).With(new Controll()).With(view);
+            var end = await CreateGameLoop(storage, bag).ExecuteAsync(context).WaitAsync(TimeSpan.FromSeconds(3), TestContext.Current.CancellationToken);
             Assert.True(end.HasException);
-            Assert.Equal(1, performance.GetSnapshot().GameObjectCount);
-            Assert.True(performance.GetSnapshot().GameFrameTime > TimeSpan.Zero);
-            Assert.True(performance.GetSnapshot().ObjectUpdateTime > TimeSpan.Zero);
-            Assert.Equal(TimeSpan.Zero, performance.GetSnapshot().CollisionTime);
-            Assert.Equal(TimeSpan.Zero, performance.GetSnapshot().ObjectRegistrationTime);
+            var snapshot = new RayLibWindow(storage, bag).CollectPerformance().Game;
+            Assert.Equal(1, snapshot.Frame.SampleCount);
+            Assert.Equal(1, snapshot.Objects.Max);
+            Assert.True(snapshot.ObjectUpdate.TotalTime > TimeSpan.Zero);
+            Assert.Equal(0, snapshot.Collision.SampleCount);
+            Assert.Equal(0, snapshot.Registration.SampleCount);
             Assert.True(view.Read().Close);
         }
 
         [Fact]
-        public void GameSystemMeasuresEachProcessingStageAndSnapshotAddsThem()
+        public void ReactionMeasuresEachStageWithoutConsumingSnapshots()
         {
             using var storage = new GameObjectStorage();
-            var performance = new PerformanceData();
-            var childId = GameObjectId.New<FrameProbe>(id =>
-            {
-                Thread.Sleep(30);
-                return new FrameProbe(id, null);
-            });
-            var parentId = GameObjectId.New<FrameProbe>(id => new FrameProbe(id, additions =>
-            {
-                Thread.Sleep(30);
-                additions.Add(childId);
-            }, () => Thread.Sleep(30)));
-            storage.GetOrCreateSafe(parentId).ThrowIfError();
-            var otherId = GameObjectId.New<FrameProbe>(id => new FrameProbe(id, null));
-            storage.GetOrCreateSafe(otherId).ThrowIfError();
-            var info = new GameObjectUpdateInfo(world, new Controll());
-            var system = new GameSystemReaction(storage);
-
-            var end = system.Update(info, new GameObjectCollisionInfo(world), performance);
-
+            var bag = new TestProfilerBag();
+            bag.EnableGame();
+            var child = GameObjectId.New<FrameProbe>(id => { Thread.Sleep(30); return new FrameProbe(id, null); });
+            storage.GetOrCreateSafe(GameObjectId.New<FrameProbe>(id => new FrameProbe(id,
+                additions => { Thread.Sleep(30); additions.Add(child); }, () => Thread.Sleep(30)))).ThrowIfError();
+            storage.GetOrCreateSafe(GameObjectId.New<FrameProbe>(id => new FrameProbe(id, null))).ThrowIfError();
+            var end = new GameSystemReaction(storage, bag).Update(new GameObjectUpdateInfo(world, new Controll()), new GameObjectCollisionInfo(world));
             Assert.False(end.HasException, end.Exception?.ToString());
-            var snapshot = performance.GetSnapshot();
-            Assert.True(snapshot.ObjectUpdateTime >= TimeSpan.FromMilliseconds(10));
-            Assert.True(snapshot.CollisionTime >= TimeSpan.FromMilliseconds(10));
-            Assert.True(snapshot.ObjectRegistrationTime >= TimeSpan.FromMilliseconds(10));
-            var sum = snapshot.Add(snapshot);
-            Assert.Equal(snapshot.ObjectUpdateTime * 2, sum.ObjectUpdateTime);
-            Assert.Equal(snapshot.CollisionTime * 2, sum.CollisionTime);
-            Assert.Equal(snapshot.ObjectRegistrationTime * 2, sum.ObjectRegistrationTime);
+            var result = new RayLibWindow(storage, bag).CollectPerformance().Game;
+            Assert.True(result.ObjectUpdate.AverageTime >= TimeSpan.FromMilliseconds(10));
+            Assert.True(result.Collision.AverageTime >= TimeSpan.FromMilliseconds(10));
+            Assert.True(result.Registration.AverageTime >= TimeSpan.FromMilliseconds(10));
         }
 
         [Fact]
-        public async Task ViewLoopPublishesFrameTimeWithoutOverwritingGameMeasurements()
+        public async Task ViewAndGameMetricsRemainIndependent()
         {
+            using var storage = new GameObjectStorage();
+            var bag = new TestProfilerBag();
+            bag.EnableGame();
+            bag.SetEnabled<RenderMetrics.Frame>(true);
+            using (bag.GetProfiler<GameMetrics.Frame>()!.TimeMeasure()) { }
+            using (var count = bag.GetProfiler<GameMetrics.Objects>()!.CountMeasure()) count.Set(3);
             var input = new Controll();
             var view = new ControllView();
-            var performance = new PerformanceData();
-            var renderingPerformance = new RenderingPerformanceData();
-            performance.SetGameFrameTime(TimeSpan.FromMilliseconds(11));
-            performance.SetGameObjectCount(3);
-            var window = new TimedWindow(view);
+            var window = new TimedWindow(view, bag);
             var exceptions = new ConsoleExceptionHandling();
             var cancellation = new ConsoleCancellationHandling();
             var loop = new ViewLoop(new ViewOpen(exceptions, cancellation, window),
-                new ViewUpdate(exceptions, cancellation, new NoInput(), window),
-                new ViewClose(exceptions, cancellation, window));
-            using var context = new FlowContext().With(world).With(input).With(view)
-                .With(new DrawSystem()).With(performance).With(renderingPerformance);
-
+                new ViewUpdate(exceptions, cancellation, new NoInput(), window), new ViewClose(exceptions, cancellation, window));
+            using var context = new FlowContext().With(world).With(input).With(view).With(new DrawSystem());
             var end = await loop.ExecuteAsync(context).WaitAsync(TimeSpan.FromSeconds(3), TestContext.Current.CancellationToken);
-
             Assert.False(end.HasException, end.Exception?.ToString());
-            var snapshot = performance.GetSnapshot();
-            Assert.True(snapshot.ViewFrameTime >= TimeSpan.FromMilliseconds(10), snapshot.ViewFrameTime.ToString());
-            Assert.Equal(TimeSpan.FromMilliseconds(11), snapshot.GameFrameTime);
-            Assert.Equal(3, snapshot.GameObjectCount);
-            Assert.Same(renderingPerformance, window.RenderingPerformance);
-            Assert.Equal(TimeSpan.FromMilliseconds(30), renderingPerformance.GetSnapshot().DrawingTime);
+            var snapshot = new RayLibWindow(storage, bag).CollectPerformance();
+            Assert.Equal(1, snapshot.Game.Frame.SampleCount);
+            Assert.Equal(3, snapshot.Game.Objects.Max);
+            Assert.True(snapshot.Rendering.Frame.AverageTime >= TimeSpan.FromMilliseconds(10));
             Assert.True(window.Closed);
             Assert.True(input.Read().Exit);
         }
 
-        private static GameLoop CreateGameLoop(GameObjectStorage storage)
+        private static GameLoop CreateGameLoop(GameObjectStorage storage, IPerformanceProfilerBag bag)
         {
-            var system = new GameSystemReaction(storage);
+            var system = new GameSystemReaction(storage, bag);
             var exceptions = new ConsoleExceptionHandling();
             var cancellation = new ConsoleCancellationHandling();
-            return new GameLoop(new GameUpdate(exceptions, cancellation, system, storage),
-                new GameExit(exceptions, cancellation, system));
+            return new GameLoop(new GameUpdate(exceptions, cancellation, system, storage, bag), new GameExit(exceptions, cancellation, system));
         }
 
         private sealed class FrameProbe(GameObjectId id, Action<List<GameObjectId>>? update, Action? collision = null) : GameObject(id)
@@ -159,31 +133,20 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
             protected override void OnCollision(GameObjectCollisionInfo info, GameObject other) => collision?.Invoke();
         }
 
-        private sealed class TimedWindow(ControllView view) : Reaction(), IWindowPort
+        private sealed class TimedWindow(ControllView view, IPerformanceProfilerBag bag) : Reaction(), IWindowPort
         {
             public bool Closed { get; private set; }
-            public RenderingPerformanceData? RenderingPerformance { get; private set; }
             public override void ForceResetMemoryState() { }
             public ReactionEnd Open(int targetFPS, int width, int height, string name) => GetEnd();
-            public ReactionEnd NextFrame(DrawColor background, DrawSystem draw, WorldData world,
-                PerformanceData performanceData, RenderingPerformanceData renderingPerformanceData)
+            public ReactionEnd NextFrame(DrawColor background, DrawSystem draw, WorldData world)
             {
-                RenderingPerformance = renderingPerformanceData;
-                renderingPerformanceData.SetMeasurements(new RenderingPerformanceData.Snapshot
-                {
-                    DrawingTime = TimeSpan.FromMilliseconds(30), Frames = 1
-                });
+                using var frame = bag.GetProfiler<RenderMetrics.Frame>()?.TimeMeasure() ?? default;
                 Thread.Sleep(30);
                 view.Write(true);
                 return GetEnd();
             }
-            public ReactionEnd Close(DrawSystem draw)
-            {
-                Closed = true;
-                return GetEnd();
-            }
+            public ReactionEnd Close(DrawSystem draw) { Closed = true; return GetEnd(); }
         }
-
         private sealed class NoInput : Operation, IPlayerControllPort
         {
             public override void ForceResetMemoryState() { }

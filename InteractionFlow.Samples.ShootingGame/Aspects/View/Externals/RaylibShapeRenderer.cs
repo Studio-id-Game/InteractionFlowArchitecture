@@ -1,6 +1,7 @@
 using InteractionFlow.Samples.ShootingGame.Aspects.Shared.Entities;
 using InteractionFlow.Samples.ShootingGame.Aspects.Shared.Entities.Drawer;
-using InteractionFlow.Samples.ShootingGame.Aspects.View.Entities;
+using InteractionFlow.Samples.ShootingGame.Aspects.View.Profiling.Entities;
+using InteractionFlow.Samples.ShootingGame.Aspects.View.Profiling.Externals;
 using Raylib_cs;
 using System;
 using System.Numerics;

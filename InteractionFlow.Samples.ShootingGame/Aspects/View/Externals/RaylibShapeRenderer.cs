@@ -89,7 +89,7 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.Externals
                     return;
                 }
 
-                Span<Vector2> vertices = stackalloc Vector2[CircleSegments];
+                Span<Vector2> vertices = stackalloc Vector2[CircleSegments + 1];
                 Vector2[] triangle;
                 Vector2 center;
                 Color fillColor, lineColor;
@@ -115,6 +115,8 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.Externals
                         default:
                             return;
                     }
+                    // Close the polygon once so both passes can read the next vertex without modulo.
+                    vertices[count] = vertices[0];
                     center = Vector2.Transform(Vector2.Zero, matrix);
                     fillColor = ToColor(style.FillColor);
                     lineColor = ToColor(style.LineColor);
@@ -122,7 +124,7 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.Externals
 
                 using ((sample ? profilers.Submission : null)?.TimeMeasure() ?? default)
                 {
-                    DrawEdges(vertices[..count], triangle, center, style, fillColor, lineColor, in profilers, sample);
+                    DrawEdges(vertices[..(count + 1)], triangle, center, style, fillColor, lineColor, in profilers, sample);
                 }
                 if (style.FillColor.A > 0) requests.Fill.Set(count);
                 if (style.LineThickness > 0 && style.LineColor.A > 0) requests.Line.Set(count);
@@ -139,43 +141,28 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.Externals
         private static void DrawEdges(ReadOnlySpan<Vector2> vertices, Vector2[] triangle, Vector2 center,
             DrawStyle.Snapshot style, Color fillColor, Color lineColor, in ShapeProfilers profilers, bool sample)
         {
+            var edgeCount = vertices.Length - 1;
             using var edges = (sample ? profilers.Edge : null)?.TimeBatchMeasure() ?? default;
             using var fills = (sample ? profilers.Fill : null)?.TimeBatchMeasure() ?? default;
             using var lines = (sample ? profilers.Line : null)?.TimeBatchMeasure() ?? default;
             if (style.FillColor.A > 0)
             {
-                // Edge measures fill winding preparation. Line endpoint reads are not included.
-                Span<bool> reversed = stackalloc bool[vertices.Length];
-                if (edges.IsEnabled)
+                // Keep winding preparation in the fill pass; only sampled work uses the batches.
+                if (edges.IsEnabled || fills.IsEnabled)
                 {
-                    for (int i = 0; i < vertices.Length; i++)
+                    for (int i = 0; i < edgeCount; i++)
                     {
                         edges.Start();
-                        var edgeA = vertices[i] - center;
-                        var edgeB = vertices[(i + 1) % vertices.Length] - center;
-                        reversed[i] = edgeA.X * edgeB.Y - edgeA.Y * edgeB.X > 0;
-                        edges.Stop();
-                    }
-                }
-                else
-                {
-                    for (int i = 0; i < vertices.Length; i++)
-                    {
-                        var edgeA = vertices[i] - center;
-                        var edgeB = vertices[(i + 1) % vertices.Length] - center;
-                        reversed[i] = edgeA.X * edgeB.Y - edgeA.Y * edgeB.X > 0;
-                    }
-                }
-                if (fills.IsEnabled)
-                {
-                    for (int i = 0; i < vertices.Length; i++)
-                    {
                         var a = vertices[i];
-                        var b = vertices[(i + 1) % vertices.Length];
+                        var b = vertices[i + 1];
+                        var edgeA = a - center;
+                        var edgeB = b - center;
+                        var reverse = edgeA.X * edgeB.Y - edgeA.Y * edgeB.X > 0;
+                        edges.Stop();
                         fills.Start();
                         try
                         {
-                            if (reversed[i]) DrawFillTriangle(triangle, center, b, a, fillColor);
+                            if (reverse) DrawFillTriangle(triangle, center, b, a, fillColor);
                             else DrawFillTriangle(triangle, center, a, b, fillColor);
                         }
                         finally { fills.Stop(); }
@@ -183,11 +170,13 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.Externals
                 }
                 else
                 {
-                    for (int i = 0; i < vertices.Length; i++)
+                    for (int i = 0; i < edgeCount; i++)
                     {
                         var a = vertices[i];
-                        var b = vertices[(i + 1) % vertices.Length];
-                        if (reversed[i]) DrawFillTriangle(triangle, center, b, a, fillColor);
+                        var b = vertices[i + 1];
+                        var edgeA = a - center;
+                        var edgeB = b - center;
+                        if (edgeA.X * edgeB.Y - edgeA.Y * edgeB.X > 0) DrawFillTriangle(triangle, center, b, a, fillColor);
                         else DrawFillTriangle(triangle, center, a, b, fillColor);
                     }
                 }
@@ -197,10 +186,10 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.Externals
             {
                 if (lines.IsEnabled)
                 {
-                    for (int i = 0; i < vertices.Length; i++)
+                    for (int i = 0; i < edgeCount; i++)
                     {
                         var a = vertices[i];
-                        var b = vertices[(i + 1) % vertices.Length];
+                        var b = vertices[i + 1];
                         lines.Start();
                         try { Raylib.DrawLineEx(a, b, style.LineThickness, lineColor); }
                         finally { lines.Stop(); }
@@ -208,8 +197,8 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.Externals
                 }
                 else
                 {
-                    for (int i = 0; i < vertices.Length; i++)
-                        Raylib.DrawLineEx(vertices[i], vertices[(i + 1) % vertices.Length], style.LineThickness, lineColor);
+                    for (int i = 0; i < edgeCount; i++)
+                        Raylib.DrawLineEx(vertices[i], vertices[i + 1], style.LineThickness, lineColor);
                 }
             }
         }

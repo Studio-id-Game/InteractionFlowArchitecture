@@ -1,14 +1,14 @@
 using InteractionFlow.Core.Entities.Contexts;
 using InteractionFlow.Core.Externals;
 using InteractionFlow.Core.ResultAPI.Entities;
-using InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.ExternalPorts;
 using InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Entities;
+using InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.ExternalPorts;
+using InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Profiling.Entities;
+using InteractionFlow.Samples.ShootingGame.Aspects.Profiling.ExternalPorts;
 using InteractionFlow.Samples.ShootingGame.Aspects.Shared.Entities;
 using InteractionFlow.Samples.ShootingGame.Aspects.Shared.ExternalPorts;
 using System;
 using System.Collections.Generic;
-using InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Profiling.Entities;
-using InteractionFlow.Samples.ShootingGame.Aspects.Profiling.ExternalPorts;
 
 namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Externals
 {

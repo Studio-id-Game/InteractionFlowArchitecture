@@ -62,6 +62,11 @@
 - `ExternalPort` と `External` の境界を保つ
 - 新しい概念を追加するときは、既存の `Entities` / `Builders` / `Interactions` / `SystemFlows` のどこに属するかを先に決める
 
+## Git操作の依頼を受けたとき
+
+- ユーザーが「プッシュ」と依頼した場合は、実行前に「コミットの意味ですか、それともリモートへのプッシュですか」と確認する。
+- リモートへのプッシュだと確認できたら、その依頼の範囲では同じ確認を繰り返さない。
+
 ## Interaction Flow の用語を確認するとき
 
 - `Context` は、`Context Loop` のある時点における、User と System が共有する「現在」を表す

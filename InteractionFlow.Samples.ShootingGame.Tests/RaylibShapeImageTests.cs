@@ -155,7 +155,12 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
             var owner = new RayLibWindow(storage, bag) { ProfileMode = RenderingProfileMode.SampledCalls };
             owner.ConfigureProfiling();
             var matrix = Matrix3x2.CreateTranslation(96, 96);
-            var shape = new DrawShape { ShapeMode = ShapeMode.Circle, CircleRadius = 22 };
+            var shapes = new[]
+            {
+                new DrawShape { ShapeMode = ShapeMode.Circle, CircleRadius = 22 },
+                new DrawShape { ShapeMode = ShapeMode.Rect, RectSize = new(48, 36) }
+            };
+            foreach (var shape in shapes)
             for (int styleMask = 1; styleMask < 4; styleMask++)
             for (int metrics = 0; metrics < 8; metrics++)
             {
@@ -169,11 +174,12 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
                 try { Draw(matrix, DrawTransform.Default, shape, style, 2, owner); }
                 finally { Raylib.EndDrawing(); }
                 var snapshot = owner.CollectPerformance().Rendering;
-                Assert.Equal(fill && (metrics & 1) != 0 ? 32 : 0, snapshot.Edge.SampleCount);
-                Assert.Equal(fill && (metrics & 2) != 0 ? 32 : 0, snapshot.Fill.SampleCount);
-                Assert.Equal(line && (metrics & 4) != 0 ? 32 : 0, snapshot.Line.SampleCount);
-                Assert.Equal(fill ? 32 : 0, snapshot.FillCalls.Total);
-                Assert.Equal(line ? 32 : 0, snapshot.LineCalls.Total);
+                Assert.Equal(fill && (metrics & 1) != 0 ? 1 : 0, snapshot.Edge.SampleCount);
+                Assert.Equal(fill && (metrics & 2) != 0 ? 1 : 0, snapshot.Fill.SampleCount);
+                var edgeCount = shape.ShapeMode == ShapeMode.Circle ? 32 : 4;
+                Assert.Equal(line && (metrics & 4) != 0 ? edgeCount : 0, snapshot.Line.SampleCount);
+                Assert.Equal(fill ? 1 : 0, snapshot.FillCalls.Total);
+                Assert.Equal(line ? edgeCount : 0, snapshot.LineCalls.Total);
             }
         }
 

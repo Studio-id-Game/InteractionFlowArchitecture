@@ -10,9 +10,12 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.Externals
     internal static partial class RaylibShapeRenderer
     {
         private const int CircleSegments = 32;
-        private static readonly Vector2[] unitCircle = CreateUnitCircle();
+        private static readonly UnitMesh unitCircle = CreateUnitCircle();
+        private static readonly UnitMesh unitRect = CreateUnitRect();
         [ThreadStatic]
-        private static Vector2[]? triangleBuffer;
+        private static Vector2[]? stripBuffer;
+
+        private readonly record struct UnitMesh(Vector2[] StripVertices, int[] OutlineIndices);
 
         internal static Matrix3x2 CreateWorldToWindow(WorldData world, Vector2 windowSize)
         {
@@ -90,43 +93,36 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.Externals
                 }
 
                 Span<Vector2> vertices = stackalloc Vector2[CircleSegments + 1];
-                Vector2[] triangle;
-                Vector2 center;
+                Vector2[] strip;
                 Color fillColor, lineColor;
                 int count;
                 using (profilers.Geometry?.TimeMeasure() ?? default)
                 {
-                    triangle = triangleBuffer ??= new Vector2[3];
-                    var halfSize = shape.Size * 0.5f;
-                    switch (shape.ShapeMode)
+                    var mesh = shape.ShapeMode switch
                     {
-                        case DrawMode.Rect:
-                            count = 4;
-                            vertices[0] = Vector2.Transform(new Vector2(-halfSize.X, -halfSize.Y), matrix);
-                            vertices[1] = Vector2.Transform(new Vector2(halfSize.X, -halfSize.Y), matrix);
-                            vertices[2] = Vector2.Transform(new Vector2(halfSize.X, halfSize.Y), matrix);
-                            vertices[3] = Vector2.Transform(new Vector2(-halfSize.X, halfSize.Y), matrix);
-                            break;
-                        case DrawMode.Circle:
-                            count = CircleSegments;
-                            for (var i = 0; i < count; i++)
-                                vertices[i] = Vector2.Transform(unitCircle[i] * halfSize, matrix);
-                            break;
-                        default:
-                            return;
-                    }
-                    // Close the polygon once so both passes can read the next vertex without modulo.
+                        DrawMode.Rect => unitRect,
+                        DrawMode.Circle => unitCircle,
+                        _ => default
+                    };
+                    if (mesh.StripVertices is null) return;
+                    strip = stripBuffer ??= new Vector2[CircleSegments + 1];
+                    var halfSize = shape.Size * 0.5f;
+                    count = mesh.StripVertices.Length;
+                    for (var i = 0; i < count; i++)
+                        strip[i] = Vector2.Transform(mesh.StripVertices[i] * halfSize, matrix);
+                    // Preserve the perimeter order independently of the fill's strip order.
+                    for (var i = 0; i < count; i++)
+                        vertices[i] = strip[mesh.OutlineIndices[i]];
                     vertices[count] = vertices[0];
-                    center = Vector2.Transform(Vector2.Zero, matrix);
                     fillColor = ToColor(style.FillColor);
                     lineColor = ToColor(style.LineColor);
                 }
 
                 using (profilers.Submission?.TimeMeasure() ?? default)
                 {
-                    DrawEdges(vertices[..(count + 1)], triangle, center, style, fillColor, lineColor, in profilers);
+                    DrawEdges(vertices[..(count + 1)], strip, count, style, fillColor, lineColor, in profilers);
                 }
-                if (style.FillColor.A > 0) requests.Fill.Set(count);
+                if (style.FillColor.A > 0) requests.Fill.Set(1);
                 if (style.LineThickness > 0 && style.LineColor.A > 0) requests.Line.Set(count);
             }
             finally
@@ -138,35 +134,25 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.Externals
 
         internal static Color ToColor(DrawColor color) => new(color.R, color.G, color.B, color.A);
 
-        private static void DrawEdges(ReadOnlySpan<Vector2> vertices, Vector2[] triangle, Vector2 center,
+        private static void DrawEdges(ReadOnlySpan<Vector2> vertices, Vector2[] strip, int stripCount,
             DrawStyle.Snapshot style, Color fillColor, Color lineColor, in ShapeProfilers profilers)
         {
             var edgeCount = vertices.Length - 1;
             if (style.FillColor.A > 0)
             {
-                using var edges = profilers.Edge?.TimeBatchMeasure() ?? default;
-                using var fills = profilers.Fill?.TimeBatchMeasure() ?? default;
-                // Keep winding preparation in the fill pass; only sampled work uses the batches.
-                if (edges.IsEnabled || fills.IsEnabled)
+                using (profilers.Edge?.TimeMeasure() ?? default)
                 {
-                    for (int i = 0; i < edgeCount; i++)
+                    var a = strip[1] - strip[0];
+                    var b = strip[2] - strip[0];
+                    if (a.X * b.Y - a.Y * b.X > 0)
                     {
-                        edges.Start();
-                        PrepareFillTriangle(vertices[i], vertices[i + 1], triangle, center);
-                        edges.Stop();
-                        fills.Start();
-                        Raylib.DrawTriangleStrip(triangle, 3, fillColor);
-                        fills.Stop();
+                        // A repeated first vertex adds a degenerate triangle and flips strip parity.
+                        Array.Copy(strip, 0, strip, 1, stripCount);
+                        stripCount++;
                     }
                 }
-                else
-                {
-                    for (int i = 0; i < edgeCount; i++)
-                    {
-                        PrepareFillTriangle(vertices[i], vertices[i + 1], triangle, center);
-                        Raylib.DrawTriangleStrip(triangle, 3, fillColor);
-                    }
-                }
+                using (profilers.Fill?.TimeMeasure() ?? default)
+                    Raylib.DrawTriangleStrip(strip, stripCount, fillColor);
             }
             // Each shape completes its fill before its outline; object/layer order stays intact.
             if (style.LineThickness > 0 && style.LineColor.A > 0)
@@ -189,26 +175,7 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.Externals
             }
         }
 
-        private static void PrepareFillTriangle(Vector2 a, Vector2 b,
-            Vector2[] triangle, Vector2 center)
-        {
-            var edgeA = a - center;
-            var edgeB = b - center;
-            if (edgeA.X * edgeB.Y - edgeA.Y * edgeB.X > 0)
-            {
-                triangle[0] = center;
-                triangle[1] = b;
-                triangle[2] = a;
-            }
-            else
-            {
-                triangle[0] = center;
-                triangle[1] = a;
-                triangle[2] = b;
-            }
-        }
-
-        private static Vector2[] CreateUnitCircle()
+        private static UnitMesh CreateUnitCircle()
         {
             var vertices = new Vector2[CircleSegments];
             for (var i = 0; i < vertices.Length; i++)
@@ -216,7 +183,26 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.Externals
                 var angle = MathF.Tau * i / vertices.Length;
                 vertices[i] = new Vector2(MathF.Cos(angle), MathF.Sin(angle));
             }
-            return vertices;
+            return CreateUnitMesh(vertices);
+        }
+
+        private static UnitMesh CreateUnitRect()
+        {
+            return CreateUnitMesh([new(-1, -1), new(1, -1), new(1, 1), new(-1, 1)]);
+        }
+
+        private static UnitMesh CreateUnitMesh(Vector2[] perimeter)
+        {
+            var strip = new Vector2[perimeter.Length];
+            var outlineIndices = new int[perimeter.Length];
+            // Alternate between the two ends of the convex perimeter to form one triangle strip.
+            for (var i = 0; i < strip.Length; i++)
+            {
+                var index = (i & 1) == 0 ? (perimeter.Length - i / 2) % perimeter.Length : (i + 1) / 2;
+                strip[i] = perimeter[index];
+                outlineIndices[index] = i;
+            }
+            return new UnitMesh(strip, outlineIndices);
         }
     }
 }

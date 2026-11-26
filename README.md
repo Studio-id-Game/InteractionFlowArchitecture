@@ -892,6 +892,7 @@ Interaction Flow Architecture の C# ライブラリでは、アーキテクチ�
 | [Notepad.Secure](./InteractionFlow.Samples.Notepad.Secure) | 同じ中核設計へ安全なログインと保存処理を統合する | 共通 Flow を維持したログイン Operation・Serializer の差し替え、暗号化、鍵素材の寿命管理 |
 | [Raylib Counter](./InteractionFlow.Samples.Raylib/README.md) | 小さなカウンターを描画する | フレーム単位の入力・描画とバックグラウンドの非同期フローの接続、停止と合流 |
 | [EscapeGame](./InteractionFlow.Samples.EscapeGame) | ターン制ゲームと描画を並行実行する | 役割別Context契約と名前空間、共有状態と実行スコープ、提示完了待機、ポーズ・再開、停止・合流 |
+| [ShootingGame](./InteractionFlow.Samples.ShootingGame/README.md) | オブジェクトの更新と描画を並行実行する | フレーム単位の入力共有、生成要求の集約と末尾登録、描画終了を待つオブジェクト削除 |
 
 初めて読む場合は、最小構成の `HelloDoor` から始めます。Context の拡張は `HelloDoor.Lock`、複数の Interaction の合成は `Parrot`、実行環境との分離や差し替えは `Notepad.Core` と二つの実行サンプルで段階的に確認できます。
 描画との接続は Raylib Counter で確認し、ターン進行やポーズを組み合わせる例は EscapeGame を参照してください。

@@ -54,6 +54,14 @@ PlayTurnが一ターン、HandleResultが結果提示からリトライ入力ま
 GameSessionSystemFlowがターン反復と結果確認を合成します。
 構成と操作は [Turn-based escape](../InteractionFlow.Samples.EscapeGame/README.md) を参照してください。
 
+`InteractionFlow.Samples.ShootingGame` は、継続的なゲーム更新とRaylib描画を接続するサンプルです。
+GameLoopがGameObjectUpdateInfoを継続利用し、フレームの先頭で入力を一度取得します。
+各オブジェクトは同じ入力を使って更新し、共有Listへ生成要求のIDを追記します。
+GameSystemReactionは既存オブジェクトの更新と衝突処理を終えてからIDをStorageへ登録し、
+追加オブジェクトの更新は次のゲームフレームから開始します。
+入力に応じた移動と発射はPlayerの更新イベントに置き、登録処理はReactionへまとめています。
+構成と操作は [Shooting Game](../InteractionFlow.Samples.ShootingGame/README.md) を参照してください。
+
 ---
 
 <!--- ヘッダ・フッタのリンク表示文字列は、例外的な省略記法を維持する --->

@@ -1,0 +1,94 @@
+# Shooting Game
+
+InteractionFlowで入力、ゲーム更新、Raylib描画、オブジェクトの生成と削除を接続するサンプルです。
+
+```powershell
+dotnet run --project InteractionFlow.Samples.ShootingGame
+```
+
+WASDで移動、Spaceで発射、ウィンドウを閉じるとゲームを終了します。
+
+## 入力とオブジェクト生成
+
+GameLoopは同じGameObjectUpdateInfoを継続利用し、各ゲームフレームの先頭でUpdateControllを呼びます。
+GameObjectUpdateInfoは入力元のControllを内部に保持し、取得済みのControllDataをControllプロパティから提供します。
+オブジェクトが入力を参照しても再取得・消費はせず、同じフレーム内では同じ入力を使います。
+Exitは更新開始前に判定し、通常のオブジェクト終了イベントを待たずにゲームループを終了します。
+
+GameSystemReactionは生成要求用のList<GameObjectId>を一つ保持し、全オブジェクトのUpdateへ渡します。
+OnCreate、OnUpdate、OnDestroy、OnRemoveは、このListへ生成したいオブジェクトのIDを追記できます。
+コールバックはListをクリアせず、フレームを越えて保持しません。
+
+一フレームは、既存オブジェクトの更新・削除、衝突処理、生成要求のStorageへの登録の順に進みます。
+追加オブジェクトは同フレームではUpdate・衝突処理へ参加せず、次のゲームフレームから更新されます。
+Playerの移動・発射はOnUpdateにあり、発射位置は要求時に固定します。
+更新や衝突処理が失敗した場合、そのフレームの未登録の要求は破棄します。
+登録中の失敗では、それ以前に登録済みのオブジェクトを巻き戻しません。
+Listは成功・失敗にかかわらずフレーム末尾でクリアし、次フレームで再利用します。
+
+関連する検証はInteractionFlow.Samples.ShootingGame.Testsで行います。
+
+## パフォーマンス計測
+
+汎用の時間・回数計測は`Aspects/Profiling`にまとめています。
+`ProfilingProfile`が`IPerformanceProfilerBag`のSilent実装を登録し、
+`new ProfilingProfile(useNullProfiler: true)`で空実装を選択できます。
+計測版では、各項目を`SetEnabled<T>(true)`で有効化します。
+識別子に`PerformanceProfilerCustom`の派生型を使うことで、独自の集計機能も追加できます。
+
+計測項目は`Aspects/Gameplay/Profiling/Entities/GameMetrics`と
+`Aspects/View/Profiling/Entities/RenderMetrics`に配置しています。
+計測するInteraction・ExternalはPortへの依存を宣言し、取得した計測器を使います。
+区間の計測には通常Scopeを使い、描画の辺・塗り・線の反復計測と要求回数にはBatchScopeを使います。
+描画モードとサンプリングはRayLibWindowが管理し、描画補助には取得済みの計測器を渡します。
+
+```csharp
+var collision = profilers.GetProfiler<GameMetrics.Collision>();
+using var measurement = collision?.TimeMeasure() ?? default;
+```
+
+Snapshotの取得は値を消費するため、RayLibWindow内のPerformanceCheckerだけが行います。
+表示と負荷テストは、取得済みで不変の`RayLibWindow.LastPerformance`を参照します。
+ゲーム単体の検証では`CollectPerformance()`で同じ取得経路を利用できます。
+時間・回数のSnapshotはサンプル数・合計・最小・最大を持ち、期間の統計として加算します。
+ゲーム更新と描画の回数が異なっても、表示の平均はそれぞれの実サンプル数から計算します。
+
+`GameMetrics.Frame`はGameUpdate全体（処理と並行して進む待機タイマーを含む）、
+`RenderMetrics.Frame`はRayLibWindowの描画開始から終了までの時間です。
+入力取得やSystemFlowの制御処理はこの区間に含めません。
+表示更新の周期は従来どおりWorldのDeltaSecondsを描画ごとに積算します。
+
+## 衝突処理の切り替え
+
+既定の`GameplayProfile`は全探索の`GameSystemReaction`を使います。
+`Program`の`.Apply(new GameplayProfile())`を`.Apply(new GridGameplayProfile())`に置き換えると、
+同じ`IGameSystemReactionPort`を実装する`GridGameSystemReaction`へ切り替えられます。
+2つのGameplay用Profileは同時に適用しません。
+
+グリッド版は64×64セルを一次元の固定配列で保持し、毎ゲーム更新後に再構築します。
+セル幅は10以上、最大ヒット半径の2倍以上で、World領域と余白が収まる幅に調整します。
+円の中心を1セルへ登録し、近隣9セルから候補を抽出します。
+候補は元の一覧のインデックス順に並べ、全探索版と衝突イベントの順序を揃えます。
+範囲外の要素を含むペアは別途全探索し、非有限座標や負の半径などを検出したフレームは全探索へ戻します。
+
+グリッドと連結用配列は再利用し、オブジェクト数が保持容量を超えた場合だけ拡張します。
+候補は最大10本の昇順リストをマージして巡回し、候補リストの生成・ソートを行いません。
+巡回の作業領域は1回の衝突処理につき40Bのstackallocで確保します。
+グリッド構築と候補の抽出・マージも`CollisionTime`に含まれます。
+衝突処理中は位置・半径・衝突への参加状態を変更せず、ダメージや破壊要求を記録し、次のUpdateで反映します。
+この契約に基づき、参加状態は構築時に確定し、候補ペアごとのStateロックは取得しません。
+密集、巨大な半径、多数の範囲外要素では候補が増えるため、全探索版と同じ配置で測定して比較します。
+
+現在の塗りは3頂点のDrawTriangleStripを使い、輪郭と同じプリミティブ・テクスチャに揃えてバッチの分断を抑えます。
+測定結果・描画の計測API・再実行方法は[性能計測](./docs/PERFORMANCE.md)にまとめています。
+
+## Enemyの描画命令キャッシュ
+
+EnemyはスタイルIDとDrawShapeを保持し、通常・ダメージ・破壊の描画モード、半径、演出のタイマー値、
+ダメージ演出時のLifeStepが変化したときに命令を更新します。スタイル定義は全Enemyで共有します。
+オブジェクトの座標変換はDrawSystemが毎フレーム登録し、キャッシュには含めません。
+レイヤーの描画データは毎フレームクリアされるため、保持した命令は毎フレームIDrawWriterへ再送します。
+キャッシュは描画スレッドだけが更新し、writerやDrawSystemへの参照を保持しません。
+
+2000体・600ゲームフレーム×3回の描画込み比較は、Viewが変更前35.07〜35.29fps、変更後35.39〜35.41fpsでした。
+この差だけでは有意な性能改善とは判断できません。描画命令の生成を省いても、頂点変換や描画APIの呼び出し回数は同じです。

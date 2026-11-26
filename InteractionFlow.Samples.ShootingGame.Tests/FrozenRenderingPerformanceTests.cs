@@ -58,13 +58,13 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
                     window.ProfileMode = Enum.Parse<RenderingProfileMode>(modeName);
                     for (int i = 0; i < 120; i++) window.NextFrame(new(220, 220, 220, 255), draw, world);
                     var durations = new double[frameCount];
-                    var snapshots = new RenderPerformanceSnapshot[frameCount];
+                    var snapshots = new PerformanceSnapshot.RenderSnapshot[frameCount];
                     for (int frame = 0; frame < frameCount; frame++)
                     {
                         var started = Stopwatch.GetTimestamp();
                         window.NextFrame(new(220, 220, 220, 255), draw, world);
                         durations[frame] = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
-                        snapshots[frame] = window.LastPerformance.Rendering;
+                        snapshots[frame] = window.LastPerformance.Render;
                     }
                     double elapsed = 0, drawing = 0, end = 0;
                     for (int frame = 0; frame < frameCount; frame++)

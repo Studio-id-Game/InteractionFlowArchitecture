@@ -63,7 +63,7 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
             Record(ref requests);
             Assert.Equal(default, owner.CollectPerformance());
             requests.Dispose();
-            var snapshot = owner.CollectPerformance().Rendering;
+            var snapshot = owner.CollectPerformance().Render;
             Assert.Equal(6, snapshot.FillCalls.Total);
             Assert.Equal(4, snapshot.LineCalls.Total);
             Assert.Equal(4, snapshot.BlendCalls.Total);
@@ -91,7 +91,7 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
             var requests = owner.GetRequestCounts();
             requests.Fill.Set(32);
             requests.Dispose();
-            var result = owner.CollectPerformance().Rendering;
+            var result = owner.CollectPerformance().Render;
             Assert.Equal(0, result.Frame.SampleCount);
             Assert.Equal(1, result.Drawing.SampleCount);
             Assert.Equal(32, result.FillCalls.Total);
@@ -117,7 +117,7 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
                 requests.Fill.Set(3);
             }
             finally { requests.Dispose(); }
-            var result = owner.CollectPerformance().Rendering;
+            var result = owner.CollectPerformance().Render;
             Assert.Equal(1, result.ShapeMatrix.SampleCount);
             Assert.True(result.ShapeMatrix.TotalTime > TimeSpan.Zero);
             Assert.Equal(3, result.FillCalls.Total);

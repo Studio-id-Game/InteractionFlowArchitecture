@@ -1,7 +1,5 @@
 using InteractionFlow.Core.Entities.Contexts;
 using InteractionFlow.Core.Externals;
-using InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Profiling.Entities;
-using InteractionFlow.Samples.ShootingGame.Aspects.Profiling.Entities;
 using InteractionFlow.Samples.ShootingGame.Aspects.Profiling.ExternalPorts;
 using InteractionFlow.Samples.ShootingGame.Aspects.Shared.Entities;
 using InteractionFlow.Samples.ShootingGame.Aspects.Shared.Entities.Drawer;
@@ -27,42 +25,7 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.Externals
             public string Text { get; private set; } = string.Empty;
 
             // This is the sole consumer of destructive profiler reads.
-            public PerformanceSnapshot Collect() => new(
-                new GamePerformanceSnapshot
-                {
-                    Frame = Time<GameMetrics.Frame>(),
-                    Wait = Time<GameMetrics.Wait>(),
-                    Objects = Count<GameMetrics.Objects>(),
-                    ObjectUpdate = Time<GameMetrics.ObjectUpdate>(),
-                    Collision = Time<GameMetrics.Collision>(),
-                    Registration = Time<GameMetrics.Registration>(),
-                },
-                new RenderPerformanceSnapshot
-                {
-                    Frame = Time<RenderMetrics.Frame>(),
-                    BeginDrawing = Time<RenderMetrics.BeginDrawing>(),
-                    StorageRead = Time<RenderMetrics.StorageRead>(),
-                    DrawDataBuild = Time<RenderMetrics.DrawDataBuild>(),
-                    Drawing = Time<RenderMetrics.Drawing>(),
-                    EndDrawing = Time<RenderMetrics.EndDrawing>(),
-                    Lookup = Time<RenderMetrics.Lookup>(),
-                    ShapeMatrix = Time<RenderMetrics.ShapeMatrix>(),
-                    Geometry = Time<RenderMetrics.Geometry>(),
-                    Submission = Time<RenderMetrics.Submission>(),
-                    Blend = Time<RenderMetrics.Blend>(),
-                    Edge = Time<RenderMetrics.Edge>(),
-                    Fill = Time<RenderMetrics.Fill>(),
-                    Line = Time<RenderMetrics.Line>(),
-                    Commands = Count<RenderMetrics.Commands>(),
-                    FillCalls = Count<RenderMetrics.FillCalls>(),
-                    LineCalls = Count<RenderMetrics.LineCalls>(),
-                    BlendCalls = Count<RenderMetrics.BlendCalls>(),
-                });
-
-            private PerformanceProfiler.TimeSnapshot Time<T>() where T : PerformanceProfilerCustom, new()
-                => bag.GetProfiler<T>()?.GetTimeSnapshot() ?? default;
-            private PerformanceProfiler.CountSnapshot Count<T>() where T : PerformanceProfilerCustom, new()
-                => bag.GetProfiler<T>()?.GetCountSnapshot() ?? default;
+            public PerformanceSnapshot Collect() => new(bag);
 
             public void Update(WorldData world, PerformanceSnapshot snapshot)
             {
@@ -70,7 +33,7 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.Externals
                 remaining -= world.DeltaSeconds;
                 if (remaining > 0) return;
                 var game = accumulated.Game;
-                var view = accumulated.Rendering;
+                var view = accumulated.Render;
                 Text =
                     $"Objects: {game.Objects.Max:0000}\n" +
                     $"View: {view.Frame.AverageTime.TotalSeconds / world.DeltaSeconds:0.00}\n" +

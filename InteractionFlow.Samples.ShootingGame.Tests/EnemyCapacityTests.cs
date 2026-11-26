@@ -192,7 +192,7 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
             foreach (var frame in viewFrames)
             {
                 if (frame.End > measurementEnd) continue;
-                var r = frame.Performance.Rendering;
+                var r = frame.Performance.Render;
                 collisions += frame.Performance.Game.Collision.TotalTime.TotalMilliseconds;
                 collisionSamples += frame.Performance.Game.Collision.SampleCount;
                 if (!useNullProfiler && mode == RenderingProfileMode.AllShapes)

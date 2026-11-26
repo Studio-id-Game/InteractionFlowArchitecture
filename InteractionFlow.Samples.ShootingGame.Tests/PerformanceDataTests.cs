@@ -116,7 +116,7 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
             var snapshot = new RayLibWindow(storage, bag).CollectPerformance();
             Assert.Equal(1, snapshot.Game.Frame.SampleCount);
             Assert.Equal(3, snapshot.Game.Objects.Max);
-            Assert.True(snapshot.Rendering.Frame.AverageTime >= TimeSpan.FromMilliseconds(10));
+            Assert.True(snapshot.Render.Frame.AverageTime >= TimeSpan.FromMilliseconds(10));
             Assert.True(window.Closed);
             Assert.True(input.Read().Exit);
         }

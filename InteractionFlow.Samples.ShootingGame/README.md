@@ -56,7 +56,7 @@ Snapshotの取得は値を消費するため、RayLibWindow内のPerformanceChec
 `GameMetrics.Frame`はGameUpdate全体（処理と並行して進む待機タイマーを含む）、
 `RenderMetrics.Frame`はRayLibWindowの描画開始から終了までの時間です。
 入力取得やSystemFlowの制御処理はこの区間に含めません。
-表示更新の周期は従来どおりWorldのDeltaSecondsを描画ごとに積算します。
+表示更新の周期はWorldのDeltaSecondsを描画ごとに積算します。
 
 ## 衝突処理の切り替え
 
@@ -74,21 +74,40 @@ Snapshotの取得は値を消費するため、RayLibWindow内のPerformanceChec
 グリッドと連結用配列は再利用し、オブジェクト数が保持容量を超えた場合だけ拡張します。
 候補は最大10本の昇順リストをマージして巡回し、候補リストの生成・ソートを行いません。
 巡回の作業領域は1回の衝突処理につき40Bのstackallocで確保します。
-グリッド構築と候補の抽出・マージも`CollisionTime`に含まれます。
+グリッド構築と候補の抽出・マージも`GameMetrics.Collision`の計測に含まれます。
 衝突処理中は位置・半径・衝突への参加状態を変更せず、ダメージや破壊要求を記録し、次のUpdateで反映します。
 この契約に基づき、参加状態は構築時に確定し、候補ペアごとのStateロックは取得しません。
 密集、巨大な半径、多数の範囲外要素では候補が増えるため、全探索版と同じ配置で測定して比較します。
 
-現在の塗りは3頂点のDrawTriangleStripを使い、輪郭と同じプリミティブ・テクスチャに揃えてバッチの分断を抑えます。
-測定結果・描画の計測API・再実行方法は[性能計測](./docs/PERFORMANCE.md)にまとめています。
+過去の測定結果と再実行方法は[性能計測](./docs/PERFORMANCE.md)を参照してください。
 
-## Enemyの描画命令キャッシュ
+## 図形描画
 
-EnemyはスタイルIDとDrawShapeを保持し、通常・ダメージ・破壊の描画モード、半径、演出のタイマー値、
-ダメージ演出時のLifeStepが変化したときに命令を更新します。スタイル定義は全Enemyで共有します。
-オブジェクトの座標変換はDrawSystemが毎フレーム登録し、キャッシュには含めません。
-レイヤーの描画データは毎フレームクリアされるため、保持した命令は毎フレームIDrawWriterへ再送します。
-キャッシュは描画スレッドだけが更新し、writerやDrawSystemへの参照を保持しません。
+`IDrawWriter.DrawShape`で円・矩形・線を登録します。
+`DrawShape`が図形の種類・位置・サイズ・配置・ブレンドを、`DrawTransform`が描画ごとの位置・拡縮・回転を指定します。
+オブジェクトの座標変換とスタイルは`DrawSystem`が管理し、レイヤー順、同じレイヤーでは登録順に描画します。
+描画データは毎フレームクリアされるため、表示する命令は毎フレーム登録します。
 
-2000体・600ゲームフレーム×3回の描画込み比較は、Viewが変更前35.07〜35.29fps、変更後35.39〜35.41fpsでした。
-この差だけでは有意な性能改善とは判断できません。描画命令の生成を省いても、頂点変換や描画APIの呼び出し回数は同じです。
+Raylib側では円・矩形の頂点を三角形ストリップへ変換し、`DrawTriangleStrip`で塗ってから輪郭を描きます。
+線は`DrawLineEx`を使います。
+
+## テキスト描画
+
+`DrawText`で`DrawShape`の`ShapeMode`に`DrawMode.Text`を指定し、第4引数へ不変の参照型`DrawTextData`を渡します。
+追加データは文字列とフォントサイズだけです。同じ内容を繰り返し描く場合はインスタンスを再利用できます。
+
+```csharp
+writer.DrawText(
+    DrawStyleId.Default,
+    DrawTransform.Default,
+    new() { ShapeMode = DrawMode.Text, Position = new(0, 10), PositionMode = DrawMode.LeftTop },
+    new DrawTextData("Hello!", 5));
+```
+
+フォントサイズはゲーム座標の単位で指定します。Raylibの既定フォントを使い、色はスタイルの`FillColor`です。
+位置・回転・拡縮・ブレンドは図形と共通で、配置には計測した文字列のサイズを使います。`DrawShape.Size`は使いません。
+輪郭描画や独自フォント、日本語用グリフの読み込みには対応していません。
+
+`DrawLayer.extendData`は既存の各リストと同じ順序・件数を保ち、図形では`null`、Textでは`DrawTextData`を保持します。
+追加時にModeと追加データの組み合わせ、文字列の非null、フォントサイズが有限の正数であることを検証します。
+描画後の次フレームのクリアで追加データの参照も解放します。

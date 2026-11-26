@@ -97,11 +97,14 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
         private sealed class RecordingWriter : IDrawWriter
         {
             public List<(DrawStyleId Style, DrawTransform Transform, DrawShape Shape)> Shapes { get; } = [];
+            public List<DrawTextData> Texts { get; } = [];
             public void SetObjectTransform(in GameObjectTransform.Snapshot transform) { }
             public void SetStyle(DrawStyleId styleId, DrawStyle.Snapshot styleData) { }
             public void RemoveStyle(DrawStyleId styleId) { }
             public void DrawShape(DrawStyleId styleId, DrawTransform transform, in DrawShape shape)
                 => Shapes.Add((styleId, transform, shape));
+            public void DrawText(DrawStyleId styleId, DrawTransform transform, in DrawShape shape, DrawTextData drawTextData)
+                => Texts.Add(drawTextData);
         }
     }
 }

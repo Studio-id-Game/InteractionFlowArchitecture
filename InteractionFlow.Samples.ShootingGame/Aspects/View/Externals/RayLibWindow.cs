@@ -159,6 +159,7 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.Externals
                         commands.Set(1);
                         DrawTransform transform;
                         DrawShape shape;
+                        object? extendData;
                         using (commandProfilers.Lookup?.TimeMeasure() ?? default)
                         {
                             var newObjectId = layer.ObjectIds[i];
@@ -180,8 +181,9 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.Externals
                             }
                             transform = layer.Transforms[i];
                             shape = layer.Shapes[i];
+                            extendData = layer.ExtendData[i];
                         }
-                        RaylibShapeRenderer.Draw(in objectToWindow, style, transform, in shape, in commandProfilers, ref requests);
+                        RaylibShapeRenderer.Draw(in objectToWindow, style, transform, in shape, in commandProfilers, ref requests, extendData);
                     }
                 }
             }

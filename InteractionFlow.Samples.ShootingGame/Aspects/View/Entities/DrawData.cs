@@ -12,5 +12,6 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.Entities
         public required ReadOnlyCollection<DrawStyleId> StyleIds { get; init; }
         public required ReadOnlyCollection<DrawTransform> Transforms { get; init; }
         public required ReadOnlyCollection<DrawShape> Shapes { get; init; }
+        public required ReadOnlyCollection<object?> ExtendData { get; init; }
     }
 }

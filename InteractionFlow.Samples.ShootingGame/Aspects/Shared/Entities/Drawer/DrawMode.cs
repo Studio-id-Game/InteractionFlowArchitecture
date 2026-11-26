@@ -9,6 +9,7 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Shared.Entities.Drawer
         Circle = 0b_00_000_001,
         Rect = 0b_00_000_010,
         Line = 0b_00_000_011,
+        Text = 0b_00_000_100,
 
         PositionMask = 0b_00_111_000,
 

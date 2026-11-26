@@ -108,6 +108,11 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.Entities
                 drawSystem.GetOrCreateLayer(layerId).Add(objectID, styleId, transform, in shape);
             }
 
+            public void DrawText(DrawStyleId styleId, DrawTransform transform, in DrawShape shape, DrawTextData drawTextData)
+            {
+                drawSystem.GetOrCreateLayer(layerId).Add(objectID, styleId, transform, in shape, drawTextData);
+            }
+
             public void SetObjectTransform(in GameObjectTransform.Snapshot objectTransform)
             {
                 if (objectTransform.ObjectID != objectID.ObjectId)

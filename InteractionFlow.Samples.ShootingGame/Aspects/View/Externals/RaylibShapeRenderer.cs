@@ -60,9 +60,14 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.Externals
 
         internal static void Draw(
             in Matrix3x2 objectToWindow, DrawStyle.Snapshot style, DrawTransform transform, in DrawShape shape,
-            in ShapeProfilers profilers, ref RequestCounts requests)
+            in ShapeProfilers profilers, ref RequestCounts requests, object? extendData = null)
         {
             if (shape.ShapeMode == DrawMode.None) return;
+            if (shape.ShapeMode == DrawMode.Text)
+            {
+                DrawText(in objectToWindow, style, transform, in shape, (DrawTextData)extendData!, in profilers, ref requests);
+                return;
+            }
 
             Span<Vector2> vertices = stackalloc Vector2[CircleSegments + 1];
             Vector2[]? strip = null;
@@ -138,6 +143,42 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.Externals
         }
 
         internal static Color ToColor(DrawColor color) => new(color.R, color.G, color.B, color.A);
+
+        private static void DrawText(in Matrix3x2 objectToWindow, DrawStyle.Snapshot style, DrawTransform transform,
+            in DrawShape shape, DrawTextData text, in ShapeProfilers profilers, ref RequestCounts requests)
+        {
+            if (text.Text.Length == 0 || style.FillColor.A == 0) return;
+
+            var font = Raylib.GetFontDefault();
+            var spacing = text.FontSize / 10f;
+            Vector2 size;
+            Matrix3x2 matrix;
+            using (profilers.Geometry?.TimeMeasure() ?? default)
+            {
+                size = Raylib.MeasureTextEx(font, text.Text, text.FontSize, spacing);
+                var measuredShape = shape with { Size = size };
+                // Glyph coordinates point downwards, while game coordinates point upwards.
+                matrix = Matrix3x2.CreateScale(1, -1) * CreateShapeMatrix(in objectToWindow, transform, in measuredShape);
+            }
+
+            using var submission = profilers.Submission?.TimeMeasure() ?? default;
+            Raylib.BeginBlendMode(shape.BlendMode == DrawMode.Additive ? BlendMode.Additive : BlendMode.Alpha);
+            requests.Blend.Set(2);
+            try
+            {
+                Rlgl.PushMatrix();
+                try
+                {
+                    // Raylib's Matrix4x4 overload uses the transpose of System.Numerics' row-vector convention.
+                    Rlgl.MultMatrixf(Matrix4x4.Transpose(new Matrix4x4(matrix)));
+                    using (profilers.Fill?.TimeMeasure() ?? default)
+                        Raylib.DrawTextEx(font, text.Text, -size * 0.5f, text.FontSize, spacing, ToColor(style.FillColor));
+                    requests.Fill.Set(1);
+                }
+                finally { Rlgl.PopMatrix(); }
+            }
+            finally { Raylib.EndBlendMode(); }
+        }
 
         private static void DrawEdges(ReadOnlySpan<Vector2> vertices, Vector2[] strip, int stripCount,
             DrawStyle.Snapshot style, Color fillColor, Color lineColor, in ShapeProfilers profilers)

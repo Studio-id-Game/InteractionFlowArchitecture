@@ -140,8 +140,10 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
             else
             {
                 var details = owner.GetShapeProfilers();
+                var noDetails = default(RaylibShapeRenderer.ShapeProfilers);
+                ref readonly var commandProfilers = ref (backend == 2 ? ref details : ref noDetails);
                 var requests = owner.GetRequestCounts();
-                try { RaylibShapeRenderer.Draw(in matrix, style, transform, in shape, in details, backend == 2, ref requests); }
+                try { RaylibShapeRenderer.Draw(in matrix, style, transform, in shape, in commandProfilers, ref requests); }
                 finally { requests.Dispose(); }
             }
         }

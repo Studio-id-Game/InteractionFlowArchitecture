@@ -8,6 +8,7 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.Externals
         // Read-only handles, acquired once for the frame and passed by in.
         internal readonly struct ShapeProfilers
         {
+            public PerformanceProfiler? Lookup { get; init; }
             public PerformanceProfiler? ShapeMatrix { get; init; }
             public PerformanceProfiler? Geometry { get; init; }
             public PerformanceProfiler? Submission { get; init; }

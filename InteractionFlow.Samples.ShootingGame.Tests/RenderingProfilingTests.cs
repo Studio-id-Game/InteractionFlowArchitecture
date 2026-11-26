@@ -22,6 +22,7 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
             owner.ConfigureProfiling();
             Assert.Equal(coarse, bag.GetProfiler<RenderMetrics.Drawing>() is not null);
             var handles = owner.GetShapeProfilers();
+            Assert.Equal(detail, handles.Lookup is not null);
             Assert.Equal(detail, handles.Geometry is not null);
             Assert.Equal(calls, handles.Edge is not null);
             Assert.Equal(calls, handles.Fill is not null);
@@ -169,6 +170,7 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
         {
             using var frame = bag.GetProfiler<RenderMetrics.Frame>()?.TimeMeasure() ?? default;
             var handles = owner.GetShapeProfilers();
+            var noHandles = default(RaylibShapeRenderer.ShapeProfilers);
             using var commands = bag.GetProfiler<RenderMetrics.Commands>()?.CountBatchMeasure() ?? default;
             var requests = owner.GetRequestCounts();
             try
@@ -176,8 +178,9 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
                 for (int i = 0; i < 64; i++)
                 {
                     commands.Set(1);
-                    bool sample = RayLibWindow.ShouldSample(mode, i, offset);
-                    using var geometry = (sample ? handles.Geometry : null)?.TimeMeasure() ?? default;
+                    ref readonly var commandProfilers = ref (
+                        RayLibWindow.ShouldSample(mode, i, offset) ? ref handles : ref noHandles);
+                    using var geometry = commandProfilers.Geometry?.TimeMeasure() ?? default;
                     Record(ref requests);
                 }
             }

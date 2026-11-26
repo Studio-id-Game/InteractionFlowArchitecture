@@ -57,14 +57,14 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.Externals
 
         internal static void Draw(
             in Matrix3x2 objectToWindow, DrawStyle.Snapshot style, DrawTransform transform, in DrawShape shape,
-            in ShapeProfilers profilers, bool sample, ref RequestCounts requests)
+            in ShapeProfilers profilers, ref RequestCounts requests)
         {
             if (shape.ShapeMode == DrawMode.None) return;
 
             Matrix3x2 matrix;
-            using ((sample ? profilers.ShapeMatrix : null)?.TimeMeasure() ?? default)
+            using (profilers.ShapeMatrix?.TimeMeasure() ?? default)
                 matrix = CreateShapeMatrix(in objectToWindow, transform, in shape);
-            using ((sample ? profilers.Blend : null)?.TimeMeasure() ?? default)
+            using (profilers.Blend?.TimeMeasure() ?? default)
                 Raylib.BeginBlendMode(shape.BlendMode == DrawMode.Additive ? BlendMode.Additive : BlendMode.Alpha);
             requests.Blend.Set(2);
             try
@@ -75,14 +75,14 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.Externals
                     {
                         Vector2 a, b;
                         Color color;
-                        using ((sample ? profilers.Geometry : null)?.TimeMeasure() ?? default)
+                        using (profilers.Geometry?.TimeMeasure() ?? default)
                         {
                             a = Vector2.Transform(Vector2.Zero, matrix);
                             b = Vector2.Transform(shape.LineVector, matrix);
                             color = ToColor(style.LineColor);
                         }
-                        using ((sample ? profilers.Submission : null)?.TimeMeasure() ?? default)
-                        using ((sample ? profilers.Line : null)?.TimeMeasure() ?? default)
+                        using (profilers.Submission?.TimeMeasure() ?? default)
+                        using (profilers.Line?.TimeMeasure() ?? default)
                             Raylib.DrawLineEx(a, b, style.LineThickness, color);
                         requests.Line.Set(1);
                     }
@@ -94,7 +94,7 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.Externals
                 Vector2 center;
                 Color fillColor, lineColor;
                 int count;
-                using ((sample ? profilers.Geometry : null)?.TimeMeasure() ?? default)
+                using (profilers.Geometry?.TimeMeasure() ?? default)
                 {
                     triangle = triangleBuffer ??= new Vector2[3];
                     var halfSize = shape.Size * 0.5f;
@@ -122,16 +122,16 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.Externals
                     lineColor = ToColor(style.LineColor);
                 }
 
-                using ((sample ? profilers.Submission : null)?.TimeMeasure() ?? default)
+                using (profilers.Submission?.TimeMeasure() ?? default)
                 {
-                    DrawEdges(vertices[..(count + 1)], triangle, center, style, fillColor, lineColor, in profilers, sample);
+                    DrawEdges(vertices[..(count + 1)], triangle, center, style, fillColor, lineColor, in profilers);
                 }
                 if (style.FillColor.A > 0) requests.Fill.Set(count);
                 if (style.LineThickness > 0 && style.LineColor.A > 0) requests.Line.Set(count);
             }
             finally
             {
-                using ((sample ? profilers.Blend : null)?.TimeMeasure() ?? default)
+                using (profilers.Blend?.TimeMeasure() ?? default)
                     Raylib.EndBlendMode();
             }
         }
@@ -139,12 +139,12 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.Externals
         internal static Color ToColor(DrawColor color) => new(color.R, color.G, color.B, color.A);
 
         private static void DrawEdges(ReadOnlySpan<Vector2> vertices, Vector2[] triangle, Vector2 center,
-            DrawStyle.Snapshot style, Color fillColor, Color lineColor, in ShapeProfilers profilers, bool sample)
+            DrawStyle.Snapshot style, Color fillColor, Color lineColor, in ShapeProfilers profilers)
         {
             var edgeCount = vertices.Length - 1;
-            using var edges = (sample ? profilers.Edge : null)?.TimeBatchMeasure() ?? default;
-            using var fills = (sample ? profilers.Fill : null)?.TimeBatchMeasure() ?? default;
-            using var lines = (sample ? profilers.Line : null)?.TimeBatchMeasure() ?? default;
+            using var edges = profilers.Edge?.TimeBatchMeasure() ?? default;
+            using var fills = profilers.Fill?.TimeBatchMeasure() ?? default;
+            using var lines = profilers.Line?.TimeBatchMeasure() ?? default;
             if (style.FillColor.A > 0)
             {
                 // Keep winding preparation in the fill pass; only sampled work uses the batches.

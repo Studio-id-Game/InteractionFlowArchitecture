@@ -168,7 +168,7 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.Externals
 
             using var renderingData = Collect(draw);
             var details = GetShapeProfilers();
-            var lookup = profilers.GetProfiler<RenderMetrics.Lookup>();
+            var noDetails = default(RaylibShapeRenderer.ShapeProfilers);
             using var commands = profilers.GetProfiler<RenderMetrics.Commands>()?.CountBatchMeasure() ?? default;
             var requests = GetRequestCounts();
             var offset = sampleOffset;
@@ -194,11 +194,12 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.Externals
 
                     for (int i = 0; i < count; i++)
                     {
-                        var sample = ShouldSample(ProfileMode, commandIndex++, offset);
+                        ref readonly var commandProfilers = ref (
+                            ShouldSample(ProfileMode, commandIndex++, offset) ? ref details : ref noDetails);
                         commands.Set(1);
                         DrawTransform transform;
                         DrawShape shape;
-                        using ((sample ? lookup : null)?.TimeMeasure() ?? default)
+                        using (commandProfilers.Lookup?.TimeMeasure() ?? default)
                         {
                             var newObjectId = layer.ObjectIds[i];
                             if (i == 0 || newObjectId != objectId)
@@ -220,7 +221,7 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.Externals
                             transform = layer.Transforms[i];
                             shape = layer.Shapes[i];
                         }
-                        RaylibShapeRenderer.Draw(in objectToWindow, style, transform, in shape, in details, sample, ref requests);
+                        RaylibShapeRenderer.Draw(in objectToWindow, style, transform, in shape, in commandProfilers, ref requests);
                     }
                 }
             }
@@ -266,6 +267,7 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.Externals
 
         internal RaylibShapeRenderer.ShapeProfilers GetShapeProfilers() => new()
         {
+            Lookup = profilers.GetProfiler<RenderMetrics.Lookup>(),
             ShapeMatrix = profilers.GetProfiler<RenderMetrics.ShapeMatrix>(),
             Geometry = profilers.GetProfiler<RenderMetrics.Geometry>(),
             Submission = profilers.GetProfiler<RenderMetrics.Submission>(),

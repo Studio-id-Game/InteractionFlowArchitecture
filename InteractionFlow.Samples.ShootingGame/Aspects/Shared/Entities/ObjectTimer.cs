@@ -8,7 +8,9 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Shared.Entities
         public float MaxTime { get; set; }
         public float Step => IsInfinity ? 0f : Time / MaxTime;
 
-        public bool IsRunning => 0f < Time && !IsEnd;
+        public bool IsStarted => 0f < Time;
+
+        public bool IsRunning => IsStarted && !IsEnd;
 
         public bool IsEnd => !IsInfinity && Time == MaxTime;
 

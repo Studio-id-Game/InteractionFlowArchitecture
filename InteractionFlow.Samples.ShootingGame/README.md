@@ -6,7 +6,9 @@ InteractionFlowで入力、ゲーム更新、Raylib描画、オブジェクト�
 dotnet run --project InteractionFlow.Samples.ShootingGame
 ```
 
-WASDで移動、Spaceで発射、ウィンドウを閉じるとゲームを終了します。
+WASDで移動、Spaceで発射、Enterで負荷確認用のEnemyを追加します。
+Enterを押し続けると、1秒間隔で100体ずつ追加します。
+ウィンドウを閉じるか、Escを長押ししてキーリピートが発生するとゲームを終了します。
 
 ## 入力とオブジェクト生成
 
@@ -15,7 +17,7 @@ GameObjectUpdateInfoは入力元のControllを内部に保持し、取得済み�
 オブジェクトが入力を参照しても再取得・消費はせず、同じフレーム内では同じ入力を使います。
 Exitは更新開始前に判定し、通常のオブジェクト終了イベントを待たずにゲームループを終了します。
 
-GameSystemReactionは生成要求用のList<GameObjectId>を一つ保持し、全オブジェクトのUpdateへ渡します。
+GameSystemReactionとGridGameSystemReactionは生成要求用のList<GameObjectId>を一つ保持し、全オブジェクトのUpdateへ渡します。
 OnCreate、OnUpdate、OnDestroy、OnRemoveは、このListへ生成したいオブジェクトのIDを追記できます。
 コールバックはListをクリアせず、フレームを越えて保持しません。
 
@@ -60,9 +62,9 @@ Snapshotの取得は値を消費するため、RayLibWindow内のPerformanceChec
 
 ## 衝突処理の切り替え
 
-既定の`GameplayProfile`は全探索の`GameSystemReaction`を使います。
-`Program`の`.Apply(new GameplayProfile())`を`.Apply(new GridGameplayProfile())`に置き換えると、
-同じ`IGameSystemReactionPort`を実装する`GridGameSystemReaction`へ切り替えられます。
+`Program`は`GridGameplayProfile`を適用し、グリッド版の`GridGameSystemReaction`を使います。
+`.Apply(new GridGameplayProfile())`を`.Apply(new GameplayProfile())`に置き換えると、
+同じ`IGameSystemReactionPort`を実装する全探索版の`GameSystemReaction`へ切り替えられます。
 2つのGameplay用Profileは同時に適用しません。
 
 グリッド版は64×64セルを一次元の固定配列で保持し、毎ゲーム更新後に再構築します。
@@ -111,3 +113,7 @@ writer.DrawText(
 `DrawLayer.extendData`は既存の各リストと同じ順序・件数を保ち、図形では`null`、Textでは`DrawTextData`を保持します。
 追加時にModeと追加データの組み合わせ、文字列の非null、フォントサイズが有限の正数であることを検証します。
 描画後の次フレームのクリアで追加データの参照も解放します。
+
+Enemyは`OnUpdateDraw`で状態に応じた描画命令を毎フレーム生成します。
+通常時は円と「Enemy」、ダメージ時は円による演出、破壊時は加算合成の円と上昇する「100pt」を表示します。
+スタイル定義は全Enemyで共有します。

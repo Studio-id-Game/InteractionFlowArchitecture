@@ -55,6 +55,8 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Entities
             writer.SetStyle(new("Enemy"), new DrawStyle(new DrawColor(Color.Orange)).GetSnapshot());
             writer.SetStyle(new("Enemy_Damage"), new DrawStyle(new DrawColor(Color.Yellow)).GetSnapshot());
             writer.SetStyle(new("Enemy_Destroy"), new DrawStyle(new DrawColor(Color.DarkRed)).GetSnapshot());
+            writer.SetStyle(new("Enemy_Text"), new DrawStyle(new DrawColor(Color.IndianRed)).GetSnapshot());
+            writer.SetStyle(new("Enemy_Text2"), new DrawStyle(new DrawColor(Color.Yellow, 128)).GetSnapshot());
         }
 
         protected override void OnUpdateDraw(IDrawWriter writer, DrawState drawState)
@@ -71,8 +73,24 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Entities
                     BlendMode = DrawMode.Additive,
                     CircleRadius = (float)(HitRadius * t)
                 });
+
+                var text_t = Math.Clamp(1f - DestroyingTimer.Step, 0, 1);
+                var text_y = (1 - text_t * text_t) * 10;
+                writer.DrawText(
+                    new("Enemy"),
+                    DrawTransform.Default,
+                    new() { Mode = DrawMode.Text, Position = new(0, text_y), Size = new Vector2(1, 1) },
+                    new("100pt", 5)
+                );
+
+                writer.DrawText(
+                    new("Enemy_Text2"),
+                    DrawTransform.Default,
+                    new() { Mode = DrawMode.Text, Position = new(0.5f, 0.5f + text_y), Size = new Vector2(1, 1) },
+                    new("100pt", 5)
+                );
             }
-            else if (DamagingTimer.IsRunning)
+            else if (DamagingTimer.IsStarted)
             {
                 styleId = new("Enemy_Damage");
                 writer.DrawShape(styleId, DrawTransform.Default, new()
@@ -96,7 +114,16 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Entities
                     ShapeMode = DrawMode.Circle,
                     CircleRadius = HitRadius
                 });
+
+                writer.DrawText(
+                    new("Enemy_Text"),
+                    DrawTransform.Default,
+                    new() { Mode = DrawMode.Text, Position = new(0, 5f), Size = new Vector2(1, 1f), PositionMode = DrawMode.CenterBottom },
+                    new("Enemy", 5)
+                );
             }
+
+
 
         }
 

@@ -1,5 +1,6 @@
 using InteractionFlow.Samples.ShootingGame.Aspects.Shared.Entities;
 using InteractionFlow.Samples.ShootingGame.Aspects.Shared.Entities.Drawer;
+using System;
 using System.Collections.Generic;
 using System.Numerics;
 
@@ -11,7 +12,7 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Entities
         private bool hitEnemy;
         float drawScale = 1f;
 
-        public PlayerBullet(GameObjectId objectId, Player player, Vector2 position, int damage)
+        public PlayerBullet(GameObjectId objectId, Player player, Vector2 position, float damage)
             : base(objectId, 1)
         {
             Player = player;
@@ -20,11 +21,11 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Entities
             DestroyingTimer.MaxTime = 0.5f;
         }
 
-        public override float HitRadius => 4;
+        public override float HitRadius => 2 + Power * 2;
 
         public Player Player { get; }
 
-        public int Power { get; }
+        public float Power { get; }
 
         public override bool ShouldDestroy => shouldDestroy;
 
@@ -82,7 +83,7 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Entities
             switch (other)
             {
                 case Enemy e:
-                    if (SendDamage(Power, e))
+                    if (SendDamage((int)Math.Round(Power), e))
                     {
                         shouldDestroy = true;
                         hitEnemy = true;

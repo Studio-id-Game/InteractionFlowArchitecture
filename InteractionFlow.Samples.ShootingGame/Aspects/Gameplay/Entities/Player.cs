@@ -9,7 +9,9 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Entities
 {
     public class Player(GameObjectId objectId) : CharacterObject(objectId, 10)
     {
-        private readonly Vector2[] bulletPositions = [new(5f, 2f), new(-5f, 2f)];
+        private static readonly Vector2[] bulletPositions = [new(5f, 2f), new(-5f, 2f)];
+        private float bulletTime = 0.0f;
+        private float bulletHeat = 0.0f;
 
         public override float HitRadius => 5;
 
@@ -26,13 +28,18 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Entities
             {
                 CreateBulletIDs(additions);
             }
+            else
+            {
+                bulletHeat = Math.Max(0f, bulletHeat - 4 * world.DeltaSeconds);
+            }
+
+
             if (info.Controll.Action2)
             {
                 CreateStressTest(additions);
             }
         }
 
-        private float bulletTime = 0.0f;
 
         private void CreateBulletIDs(List<GameObjectId> additions)
         {
@@ -41,15 +48,19 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Entities
                 return;
             }
 
+
+            var bulletPower = Math.Max(1f, 4f - bulletHeat);
+
             for (int i = 0; i < bulletPositions.Length; i++)
             {
                 Vector2 position = Position + bulletPositions[i];
                 additions.Add(GameObjectId.New<PlayerBullet>(id =>
                 {
-                    return new(id, this, position, 1);
+                    return new(id, this, position, Math.Max(1, bulletPower));
                 }));
             }
 
+            bulletHeat = Math.Min(4f, bulletHeat + 1f);
             bulletTime = LivingTimer.Time;
         }
 

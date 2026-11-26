@@ -142,57 +142,43 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.Externals
             DrawStyle.Snapshot style, Color fillColor, Color lineColor, in ShapeProfilers profilers)
         {
             var edgeCount = vertices.Length - 1;
-            using var edges = profilers.Edge?.TimeBatchMeasure() ?? default;
-            using var fills = profilers.Fill?.TimeBatchMeasure() ?? default;
-            using var lines = profilers.Line?.TimeBatchMeasure() ?? default;
             if (style.FillColor.A > 0)
             {
+                using var edges = profilers.Edge?.TimeBatchMeasure() ?? default;
+                using var fills = profilers.Fill?.TimeBatchMeasure() ?? default;
                 // Keep winding preparation in the fill pass; only sampled work uses the batches.
                 if (edges.IsEnabled || fills.IsEnabled)
                 {
                     for (int i = 0; i < edgeCount; i++)
                     {
                         edges.Start();
-                        var a = vertices[i];
-                        var b = vertices[i + 1];
-                        var edgeA = a - center;
-                        var edgeB = b - center;
-                        var reverse = edgeA.X * edgeB.Y - edgeA.Y * edgeB.X > 0;
+                        PrepareFillTriangle(vertices[i], vertices[i + 1], triangle, center);
                         edges.Stop();
                         fills.Start();
-                        try
-                        {
-                            if (reverse) DrawFillTriangle(triangle, center, b, a, fillColor);
-                            else DrawFillTriangle(triangle, center, a, b, fillColor);
-                        }
-                        finally { fills.Stop(); }
+                        Raylib.DrawTriangleStrip(triangle, 3, fillColor);
+                        fills.Stop();
                     }
                 }
                 else
                 {
                     for (int i = 0; i < edgeCount; i++)
                     {
-                        var a = vertices[i];
-                        var b = vertices[i + 1];
-                        var edgeA = a - center;
-                        var edgeB = b - center;
-                        if (edgeA.X * edgeB.Y - edgeA.Y * edgeB.X > 0) DrawFillTriangle(triangle, center, b, a, fillColor);
-                        else DrawFillTriangle(triangle, center, a, b, fillColor);
+                        PrepareFillTriangle(vertices[i], vertices[i + 1], triangle, center);
+                        Raylib.DrawTriangleStrip(triangle, 3, fillColor);
                     }
                 }
             }
             // Each shape completes its fill before its outline; object/layer order stays intact.
             if (style.LineThickness > 0 && style.LineColor.A > 0)
             {
+                using var lines = profilers.Line?.TimeBatchMeasure() ?? default;
                 if (lines.IsEnabled)
                 {
                     for (int i = 0; i < edgeCount; i++)
                     {
-                        var a = vertices[i];
-                        var b = vertices[i + 1];
                         lines.Start();
-                        try { Raylib.DrawLineEx(a, b, style.LineThickness, lineColor); }
-                        finally { lines.Stop(); }
+                        Raylib.DrawLineEx(vertices[i], vertices[i + 1], style.LineThickness, lineColor);
+                        lines.Stop();
                     }
                 }
                 else
@@ -203,15 +189,23 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.Externals
             }
         }
 
-        // Reuse one array per drawing thread; the native call consumes it synchronously.
-        // TRIANGLES and the default white texture match DrawLineEx, preserving batching.
-        private static void DrawFillTriangle(Vector2[] triangle,
-            Vector2 a, Vector2 b, Vector2 c, Color color)
+        private static void PrepareFillTriangle(Vector2 a, Vector2 b,
+            Vector2[] triangle, Vector2 center)
         {
-            triangle[0] = a;
-            triangle[1] = b;
-            triangle[2] = c;
-            Raylib.DrawTriangleStrip(triangle, 3, color);
+            var edgeA = a - center;
+            var edgeB = b - center;
+            if (edgeA.X * edgeB.Y - edgeA.Y * edgeB.X > 0)
+            {
+                triangle[0] = center;
+                triangle[1] = b;
+                triangle[2] = a;
+            }
+            else
+            {
+                triangle[0] = center;
+                triangle[1] = a;
+                triangle[2] = b;
+            }
         }
 
         private static Vector2[] CreateUnitCircle()

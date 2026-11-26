@@ -24,7 +24,7 @@ namespace InteractionFlow.Samples.ShootingGame
         {
             var builder = new ScopeBuilder();
             builder
-                .Apply(new GameplayProfile())
+                .Apply(new GridGameplayProfile())
                 .Apply(new SharedProfile())
                 .Apply(new ProfilingProfile())
                 .Apply(new ViewProfile())

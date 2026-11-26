@@ -135,7 +135,7 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Entities
                     SiftDown(heap, i);
             }
 
-            public CandidateEnumerator GetEnumerator() => this;
+            public readonly CandidateEnumerator GetEnumerator() => this;
 
             public bool MoveNext()
             {

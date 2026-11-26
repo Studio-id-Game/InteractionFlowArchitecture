@@ -19,7 +19,7 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.Interactions
             const int ViewScale = 3;
             var world = context.GetRequired<WorldData>();
             var (X, Y) = (ViewScale * (int)world.Size.X, ViewScale * (int)world.Size.Y);
-            var targetFps = (int)(1f / world.DeltaSeconds);
+            var targetFps = (int)MathF.Round(1f / world.DeltaSeconds);
             Console.WriteLine("\ntargetFPS:" + targetFps);
             var result = window.Open(targetFps, X, Y, "Interaction Flow - Shooting Game Sample");
             return ValueTask.FromResult(result);

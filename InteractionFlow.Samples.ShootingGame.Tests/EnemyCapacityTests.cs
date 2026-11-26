@@ -102,6 +102,7 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
             var useNullProfiler = Environment.GetEnvironmentVariable("SHOOTING_PROFILER_NULL") == "1";
             IPerformanceProfilerBag bag = useNullProfiler ? new PerformanceProfilerBagNull() : new PerformanceProfilerBag();
             bag.SetEnabled<GameMetrics.Frame>(true);
+            bag.SetEnabled<GameMetrics.Wait>(true);
             bag.SetEnabled<GameMetrics.Objects>(true);
             bag.SetEnabled<GameMetrics.ObjectUpdate>(true);
             bag.SetEnabled<GameMetrics.Collision>(true);

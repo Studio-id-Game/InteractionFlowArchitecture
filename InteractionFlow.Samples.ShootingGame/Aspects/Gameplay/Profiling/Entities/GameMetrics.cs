@@ -5,6 +5,7 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Profiling.Entiti
     internal static class GameMetrics
     {
         public sealed class Frame() : PerformanceProfilerCustom { }
+        public sealed class Wait() : PerformanceProfilerCustom { }
         public sealed class Objects() : PerformanceProfilerCustom { }
         public sealed class ObjectUpdate() : PerformanceProfilerCustom { }
         public sealed class Collision() : PerformanceProfilerCustom { }

@@ -29,6 +29,7 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Shared.Interactions
             gameObjectStorage.GetOrCreateSafe(GameObjectId.New(id => new Enemy(id)));
 
             profilers.SetEnabled<GameMetrics.Frame>(true);
+            profilers.SetEnabled<GameMetrics.Wait>(true);
             profilers.SetEnabled<GameMetrics.Objects>(true);
             profilers.SetEnabled<GameMetrics.ObjectUpdate>(true);
             profilers.SetEnabled<GameMetrics.Collision>(true);

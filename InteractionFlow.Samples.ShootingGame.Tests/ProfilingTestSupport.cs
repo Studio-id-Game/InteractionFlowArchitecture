@@ -38,6 +38,7 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
         public void EnableGame()
         {
             SetEnabled<GameMetrics.Frame>(true);
+            SetEnabled<GameMetrics.Wait>(true);
             SetEnabled<GameMetrics.Objects>(true);
             SetEnabled<GameMetrics.ObjectUpdate>(true);
             SetEnabled<GameMetrics.Collision>(true);

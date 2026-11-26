@@ -37,7 +37,8 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Interactions
 
             try
             {
-                await timer;
+                using (profilers.GetProfiler<GameMetrics.Wait>()?.TimeMeasure() ?? default)
+                    await timer;
             }
             catch (OperationCanceledException)
             {

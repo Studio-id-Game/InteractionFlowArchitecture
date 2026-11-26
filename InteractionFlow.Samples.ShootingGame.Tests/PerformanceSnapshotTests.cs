@@ -41,11 +41,18 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
             bag.EnableGame();
             var window = new RayLibWindow(storage, bag);
             using (var count = bag.GetProfiler<GameMetrics.Objects>()!.CountMeasure()) count.Set(3);
+            using (bag.GetProfiler<GameMetrics.Wait>()!.TimeMeasure()) { }
             var first = window.CollectPerformance();
             using (var count = bag.GetProfiler<GameMetrics.Objects>()!.CountMeasure()) count.Set(7);
+            using (bag.GetProfiler<GameMetrics.Wait>()!.TimeMeasure()) { }
             var second = window.CollectPerformance();
             Assert.Equal(3, first.Game.Objects.Max);
             Assert.Equal(7, second.Game.Objects.Max);
+            Assert.Equal(1, first.Game.Wait.SampleCount);
+            Assert.Equal(1, second.Game.Wait.SampleCount);
+            var combined = first.Add(second);
+            Assert.Equal(2, combined.Game.Wait.SampleCount);
+            Assert.Equal(first.Game.Wait.TotalTicks + second.Game.Wait.TotalTicks, combined.Game.Wait.TotalTicks);
             Assert.Equal(default, window.CollectPerformance());
             Assert.Equal(3, first.Game.Objects.Max);
         }

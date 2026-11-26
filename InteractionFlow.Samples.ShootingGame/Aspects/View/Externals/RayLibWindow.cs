@@ -1,13 +1,13 @@
 using InteractionFlow.Core.Entities.Contexts;
 using InteractionFlow.Core.Externals;
+using InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Profiling.Entities;
+using InteractionFlow.Samples.ShootingGame.Aspects.Profiling.Entities;
+using InteractionFlow.Samples.ShootingGame.Aspects.Profiling.ExternalPorts;
 using InteractionFlow.Samples.ShootingGame.Aspects.Shared.Entities;
 using InteractionFlow.Samples.ShootingGame.Aspects.Shared.Entities.Drawer;
 using InteractionFlow.Samples.ShootingGame.Aspects.Shared.ExternalPorts;
 using InteractionFlow.Samples.ShootingGame.Aspects.View.Entities;
 using InteractionFlow.Samples.ShootingGame.Aspects.View.ExternalPorts;
-using InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Profiling.Entities;
-using InteractionFlow.Samples.ShootingGame.Aspects.Profiling.Entities;
-using InteractionFlow.Samples.ShootingGame.Aspects.Profiling.ExternalPorts;
 using InteractionFlow.Samples.ShootingGame.Aspects.View.Profiling.Entities;
 using Raylib_cs;
 using System.Collections.Generic;
@@ -31,6 +31,7 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.Externals
                 new GamePerformanceSnapshot
                 {
                     Frame = Time<GameMetrics.Frame>(),
+                    Wait = Time<GameMetrics.Wait>(),
                     Objects = Count<GameMetrics.Objects>(),
                     ObjectUpdate = Time<GameMetrics.ObjectUpdate>(),
                     Collision = Time<GameMetrics.Collision>(),
@@ -73,13 +74,14 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.Externals
                 Text =
                     $"Objects: {game.Objects.Max:0000}\n" +
                     $"View: {view.Frame.AverageTime.TotalSeconds / world.DeltaSeconds:0.00}\n" +
-                    $"View.Collect: {(view.StorageRead.AverageTime + view.DrawDataBuild.AverageTime).TotalSeconds / world.DeltaSeconds:0.00}\n" +
-                    $"View.Draw: {view.Drawing.AverageTime.TotalSeconds / world.DeltaSeconds:0.00}\n" +
-                    $"View.End: {view.EndDrawing.AverageTime.TotalSeconds / world.DeltaSeconds:0.00}\n" +
+                    $"\tCollect: {(view.StorageRead.AverageTime + view.DrawDataBuild.AverageTime).TotalSeconds / world.DeltaSeconds:0.00}\n" +
+                    $"\tDraw: {view.Drawing.AverageTime.TotalSeconds / world.DeltaSeconds:0.00}\n" +
+                    $"\tEnd: {view.EndDrawing.AverageTime.TotalSeconds / world.DeltaSeconds:0.00}\n" +
                     $"Game: {game.Frame.AverageTime.TotalSeconds / world.DeltaSeconds:0.00}\n" +
-                    $"Game.Update: {game.ObjectUpdate.AverageTime.TotalSeconds / world.DeltaSeconds:0.00}\n" +
-                    $"Game.Registration: {game.Registration.AverageTime.TotalSeconds / world.DeltaSeconds:0.00}\n" +
-                    $"Game.Collision: {game.Collision.AverageTime.TotalSeconds / world.DeltaSeconds:0.00}\n";
+                    $"\tUpdate: {game.ObjectUpdate.AverageTime.TotalSeconds / world.DeltaSeconds:0.00}\n" +
+                    $"\tRegistration: {game.Registration.AverageTime.TotalSeconds / world.DeltaSeconds:0.00}\n" +
+                    $"\tCollision: {game.Collision.AverageTime.TotalSeconds / world.DeltaSeconds:0.00}\n" +
+                    $"\tWait: {game.Wait.AverageTime.TotalSeconds / world.DeltaSeconds:0.00}\n";
                 accumulated = default;
                 remaining = 1f;
             }
@@ -100,9 +102,9 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.Externals
         internal RenderingProfileMode ProfileMode { get; set; } = RenderingProfileMode.Frame;
         internal PerformanceSnapshot LastPerformance { get; private set; }
 
-        internal PerformanceSnapshot CollectPerformance() => LastPerformance = performanceChecker.Collect();
-
         internal DiagnosticRequestFilter RequestFilter { get; init; }
+
+        internal PerformanceSnapshot CollectPerformance() => LastPerformance = performanceChecker.Collect();
 
         public override void ForceResetMemoryState()
         {
@@ -131,9 +133,7 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.Externals
                 try
                 {
                     Rendering(RaylibShapeRenderer.ToColor(background), draw, world);
-#if DEBUG
                     Raylib.DrawText(performanceChecker.Text, 5, 5, 18, Color.Black);
-#endif
                 }
                 finally
                 {
@@ -144,9 +144,7 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.Externals
             finally
             {
                 var snapshot = CollectPerformance();
-#if DEBUG
                 performanceChecker.Update(world, snapshot);
-#endif
             }
             return GetEnd();
         }

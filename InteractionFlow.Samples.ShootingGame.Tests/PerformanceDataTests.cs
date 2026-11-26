@@ -45,6 +45,9 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
             var reader = new RayLibWindow(storage, bag);
             var snapshot = reader.CollectPerformance().Game;
             Assert.True(snapshot.Frame.AverageTime >= TimeSpan.FromMilliseconds(10));
+            Assert.Equal(snapshot.Frame.SampleCount, snapshot.Wait.SampleCount);
+            Assert.True(snapshot.Wait.TotalTime > TimeSpan.Zero);
+            Assert.True(snapshot.Frame.TotalTime >= snapshot.Wait.TotalTime);
             Assert.Equal(2, snapshot.Objects.Max);
             Assert.Equal(GameObjectLifeTime.Awaik, storage.GetOrCreateSafe(child).Value!.State);
             Assert.True(view.Read().Close);

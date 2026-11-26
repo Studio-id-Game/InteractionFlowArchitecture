@@ -65,17 +65,13 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.Externals
         internal readonly record struct RenderSnapshot
         {
             public required TimeSnapshot Frame { get; init; }
-            public required TimeSnapshot BeginDrawing { get; init; }
             public required TimeSnapshot StorageRead { get; init; }
             public required TimeSnapshot DrawDataBuild { get; init; }
             public required TimeSnapshot Drawing { get; init; }
             public required TimeSnapshot EndDrawing { get; init; }
             public required TimeSnapshot Lookup { get; init; }
-            public required TimeSnapshot ShapeMatrix { get; init; }
             public required TimeSnapshot Geometry { get; init; }
             public required TimeSnapshot Submission { get; init; }
-            public required TimeSnapshot Blend { get; init; }
-            public required TimeSnapshot Edge { get; init; }
             public required TimeSnapshot Fill { get; init; }
             public required TimeSnapshot Line { get; init; }
             public required CountSnapshot Commands { get; init; }
@@ -87,17 +83,13 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.Externals
             public RenderSnapshot(IPerformanceProfilerBag bag)
             {
                 Frame = Time<RenderMetrics.Frame>(bag);
-                BeginDrawing = Time<RenderMetrics.BeginDrawing>(bag);
                 StorageRead = Time<RenderMetrics.StorageRead>(bag);
                 DrawDataBuild = Time<RenderMetrics.DrawDataBuild>(bag);
                 Drawing = Time<RenderMetrics.Drawing>(bag);
                 EndDrawing = Time<RenderMetrics.EndDrawing>(bag);
                 Lookup = Time<RenderMetrics.Lookup>(bag);
-                ShapeMatrix = Time<RenderMetrics.ShapeMatrix>(bag);
                 Geometry = Time<RenderMetrics.Geometry>(bag);
                 Submission = Time<RenderMetrics.Submission>(bag);
-                Blend = Time<RenderMetrics.Blend>(bag);
-                Edge = Time<RenderMetrics.Edge>(bag);
                 Fill = Time<RenderMetrics.Fill>(bag);
                 Line = Time<RenderMetrics.Line>(bag);
                 Commands = Count<RenderMetrics.Commands>(bag);
@@ -109,17 +101,13 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.Externals
             public RenderSnapshot Add(RenderSnapshot other) => new()
             {
                 Frame = Frame.Add(other.Frame),
-                BeginDrawing = BeginDrawing.Add(other.BeginDrawing),
                 StorageRead = StorageRead.Add(other.StorageRead),
                 DrawDataBuild = DrawDataBuild.Add(other.DrawDataBuild),
                 Drawing = Drawing.Add(other.Drawing),
                 EndDrawing = EndDrawing.Add(other.EndDrawing),
                 Lookup = Lookup.Add(other.Lookup),
-                ShapeMatrix = ShapeMatrix.Add(other.ShapeMatrix),
                 Geometry = Geometry.Add(other.Geometry),
                 Submission = Submission.Add(other.Submission),
-                Blend = Blend.Add(other.Blend),
-                Edge = Edge.Add(other.Edge),
                 Fill = Fill.Add(other.Fill),
                 Line = Line.Add(other.Line),
                 Commands = Commands.Add(other.Commands),

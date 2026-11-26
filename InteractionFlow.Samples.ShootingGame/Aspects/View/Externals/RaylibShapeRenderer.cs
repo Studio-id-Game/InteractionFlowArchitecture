@@ -64,39 +64,21 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.Externals
         {
             if (shape.ShapeMode == DrawMode.None) return;
 
-            Matrix3x2 matrix;
-            using (profilers.ShapeMatrix?.TimeMeasure() ?? default)
-                matrix = CreateShapeMatrix(in objectToWindow, transform, in shape);
-            using (profilers.Blend?.TimeMeasure() ?? default)
-                Raylib.BeginBlendMode(shape.BlendMode == DrawMode.Additive ? BlendMode.Additive : BlendMode.Alpha);
-            requests.Blend.Set(2);
-            try
+            Span<Vector2> vertices = stackalloc Vector2[CircleSegments + 1];
+            Vector2[]? strip = null;
+            Color fillColor, lineColor;
+            int count = 0, stripCount = 0;
+            using (profilers.Geometry?.TimeMeasure() ?? default)
             {
+                var matrix = CreateShapeMatrix(in objectToWindow, transform, in shape);
+                fillColor = ToColor(style.FillColor);
+                lineColor = ToColor(style.LineColor);
                 if (shape.ShapeMode == DrawMode.Line)
                 {
-                    if (style.LineThickness > 0 && style.LineColor.A > 0)
-                    {
-                        Vector2 a, b;
-                        Color color;
-                        using (profilers.Geometry?.TimeMeasure() ?? default)
-                        {
-                            a = Vector2.Transform(Vector2.Zero, matrix);
-                            b = Vector2.Transform(shape.LineVector, matrix);
-                            color = ToColor(style.LineColor);
-                        }
-                        using (profilers.Submission?.TimeMeasure() ?? default)
-                        using (profilers.Line?.TimeMeasure() ?? default)
-                            Raylib.DrawLineEx(a, b, style.LineThickness, color);
-                        requests.Line.Set(1);
-                    }
-                    return;
+                    vertices[0] = Vector2.Transform(Vector2.Zero, matrix);
+                    vertices[1] = Vector2.Transform(shape.LineVector, matrix);
                 }
-
-                Span<Vector2> vertices = stackalloc Vector2[CircleSegments + 1];
-                Vector2[] strip;
-                Color fillColor, lineColor;
-                int count;
-                using (profilers.Geometry?.TimeMeasure() ?? default)
+                else
                 {
                     var mesh = shape.ShapeMode switch
                     {
@@ -114,21 +96,44 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.Externals
                     for (var i = 0; i < count; i++)
                         vertices[i] = strip[mesh.OutlineIndices[i]];
                     vertices[count] = vertices[0];
-                    fillColor = ToColor(style.FillColor);
-                    lineColor = ToColor(style.LineColor);
+                    stripCount = count;
+                    if (style.FillColor.A > 0)
+                    {
+                        var a = strip[1] - strip[0];
+                        var b = strip[2] - strip[0];
+                        if (a.X * b.Y - a.Y * b.X > 0)
+                        {
+                            // A repeated first vertex adds a degenerate triangle and flips strip parity.
+                            Array.Copy(strip, 0, strip, 1, stripCount);
+                            stripCount++;
+                        }
+                    }
+                }
+            }
+
+            using var submission = profilers.Submission?.TimeMeasure() ?? default;
+            Raylib.BeginBlendMode(shape.BlendMode == DrawMode.Additive ? BlendMode.Additive : BlendMode.Alpha);
+            requests.Blend.Set(2);
+            try
+            {
+                if (shape.ShapeMode == DrawMode.Line)
+                {
+                    if (style.LineThickness > 0 && style.LineColor.A > 0)
+                    {
+                        using (profilers.Line?.TimeMeasure() ?? default)
+                            Raylib.DrawLineEx(vertices[0], vertices[1], style.LineThickness, lineColor);
+                        requests.Line.Set(1);
+                    }
+                    return;
                 }
 
-                using (profilers.Submission?.TimeMeasure() ?? default)
-                {
-                    DrawEdges(vertices[..(count + 1)], strip, count, style, fillColor, lineColor, in profilers);
-                }
+                DrawEdges(vertices[..(count + 1)], strip!, stripCount, style, fillColor, lineColor, in profilers);
                 if (style.FillColor.A > 0) requests.Fill.Set(1);
                 if (style.LineThickness > 0 && style.LineColor.A > 0) requests.Line.Set(count);
             }
             finally
             {
-                using (profilers.Blend?.TimeMeasure() ?? default)
-                    Raylib.EndBlendMode();
+                Raylib.EndBlendMode();
             }
         }
 
@@ -140,17 +145,6 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.Externals
             var edgeCount = vertices.Length - 1;
             if (style.FillColor.A > 0)
             {
-                using (profilers.Edge?.TimeMeasure() ?? default)
-                {
-                    var a = strip[1] - strip[0];
-                    var b = strip[2] - strip[0];
-                    if (a.X * b.Y - a.Y * b.X > 0)
-                    {
-                        // A repeated first vertex adds a degenerate triangle and flips strip parity.
-                        Array.Copy(strip, 0, strip, 1, stripCount);
-                        stripCount++;
-                    }
-                }
                 using (profilers.Fill?.TimeMeasure() ?? default)
                     Raylib.DrawTriangleStrip(strip, stripCount, fillColor);
             }

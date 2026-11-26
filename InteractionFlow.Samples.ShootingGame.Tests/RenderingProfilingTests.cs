@@ -24,7 +24,7 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
             var handles = owner.GetShapeProfilers();
             Assert.Equal(detail, handles.Lookup is not null);
             Assert.Equal(detail, handles.Geometry is not null);
-            Assert.Equal(calls, handles.Edge is not null);
+            Assert.Equal(detail, handles.Submission is not null);
             Assert.Equal(calls, handles.Fill is not null);
             Assert.Equal(calls, handles.Line is not null);
         }
@@ -110,7 +110,7 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
             {
                 Assert.Throws<InvalidOperationException>((Action)(() =>
                 {
-                    using var matrix = handles.ShapeMatrix?.TimeMeasure() ?? default;
+                    using var geometry = handles.Geometry?.TimeMeasure() ?? default;
                     Thread.SpinWait(1000);
                     throw new InvalidOperationException();
                 }));
@@ -118,8 +118,8 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
             }
             finally { requests.Dispose(); }
             var result = owner.CollectPerformance().Render;
-            Assert.Equal(1, result.ShapeMatrix.SampleCount);
-            Assert.True(result.ShapeMatrix.TotalTime > TimeSpan.Zero);
+            Assert.Equal(1, result.Geometry.SampleCount);
+            Assert.True(result.Geometry.TotalTime > TimeSpan.Zero);
             Assert.Equal(3, result.FillCalls.Total);
         }
 
@@ -130,15 +130,15 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
             var bag = new TestProfilerBag();
             var owner = new RayLibWindow(storage, bag) { ProfileMode = RenderingProfileMode.SampledCalls };
             owner.ConfigureProfiling();
-            Assert.NotNull(owner.GetShapeProfilers().Edge);
+            Assert.NotNull(owner.GetShapeProfilers().Fill);
             owner.ProfileMode = RenderingProfileMode.Off;
             owner.ConfigureProfiling();
-            Assert.Null(owner.GetShapeProfilers().Edge);
+            Assert.Null(owner.GetShapeProfilers().Fill);
             Assert.Null(bag.GetProfiler<RenderMetrics.Drawing>());
             owner.ProfileMode = RenderingProfileMode.AllShapes;
             owner.ConfigureProfiling();
             Assert.NotNull(owner.GetShapeProfilers().Geometry);
-            Assert.Null(owner.GetShapeProfilers().Edge);
+            Assert.Null(owner.GetShapeProfilers().Fill);
         }
 
         [Theory]

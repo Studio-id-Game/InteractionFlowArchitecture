@@ -165,7 +165,7 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
             for (int metrics = 0; metrics < 8; metrics++)
             {
                 bool fill = (styleMask & 1) != 0, line = (styleMask & 2) != 0;
-                bag.SetEnabled<RenderMetrics.Edge>((metrics & 1) != 0);
+                bag.SetEnabled<RenderMetrics.Geometry>((metrics & 1) != 0);
                 bag.SetEnabled<RenderMetrics.Fill>((metrics & 2) != 0);
                 bag.SetEnabled<RenderMetrics.Line>((metrics & 4) != 0);
                 var style = new DrawStyle.Snapshot(new(230, 100, 35, fill ? (byte)255 : (byte)0),
@@ -174,7 +174,7 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
                 try { Draw(matrix, DrawTransform.Default, shape, style, 2, owner); }
                 finally { Raylib.EndDrawing(); }
                 var snapshot = owner.CollectPerformance().Render;
-                Assert.Equal(fill && (metrics & 1) != 0 ? 1 : 0, snapshot.Edge.SampleCount);
+                Assert.Equal((metrics & 1) != 0 ? 1 : 0, snapshot.Geometry.SampleCount);
                 Assert.Equal(fill && (metrics & 2) != 0 ? 1 : 0, snapshot.Fill.SampleCount);
                 var edgeCount = shape.ShapeMode == ShapeMode.Circle ? 32 : 4;
                 Assert.Equal(line && (metrics & 4) != 0 ? edgeCount : 0, snapshot.Line.SampleCount);

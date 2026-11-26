@@ -9,11 +9,8 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.Externals
         internal readonly struct ShapeProfilers
         {
             public PerformanceProfiler? Lookup { get; init; }
-            public PerformanceProfiler? ShapeMatrix { get; init; }
             public PerformanceProfiler? Geometry { get; init; }
             public PerformanceProfiler? Submission { get; init; }
-            public PerformanceProfiler? Blend { get; init; }
-            public PerformanceProfiler? Edge { get; init; }
             public PerformanceProfiler? Fill { get; init; }
             public PerformanceProfiler? Line { get; init; }
         }

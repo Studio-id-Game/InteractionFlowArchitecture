@@ -79,8 +79,8 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
                         }
                         if (window.ProfileMode == RenderingProfileMode.SampledCalls)
                         {
-                            Assert.Equal(r.Lookup.SampleCount, r.Edge.SampleCount);
-                            Assert.Equal(r.Edge.SampleCount, r.Fill.SampleCount);
+                            Assert.Equal(r.Lookup.SampleCount, r.Geometry.SampleCount);
+                            Assert.Equal(r.Lookup.SampleCount, r.Fill.SampleCount);
                             Assert.Equal(r.Lookup.SampleCount * 32, r.Line.SampleCount);
                         }
                         elapsed += durations[frame];

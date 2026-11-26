@@ -91,8 +91,7 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.Externals
             try
             {
                 using var frame = profilers.GetProfiler<RenderMetrics.Frame>()?.TimeMeasure() ?? default;
-                using (profilers.GetProfiler<RenderMetrics.BeginDrawing>()?.TimeMeasure() ?? default)
-                    Raylib.BeginDrawing();
+                Raylib.BeginDrawing();
                 try
                 {
                     Rendering(RaylibShapeRenderer.ToColor(background), draw, world);
@@ -202,17 +201,13 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.Externals
             var detailed = ProfileMode is RenderingProfileMode.SampledShapes or RenderingProfileMode.SampledCalls or RenderingProfileMode.AllShapes;
             var calls = ProfileMode == RenderingProfileMode.SampledCalls;
             profilers.SetEnabled<RenderMetrics.Frame>(frame);
-            profilers.SetEnabled<RenderMetrics.BeginDrawing>(frame);
             profilers.SetEnabled<RenderMetrics.StorageRead>(frame);
             profilers.SetEnabled<RenderMetrics.DrawDataBuild>(frame);
             profilers.SetEnabled<RenderMetrics.Drawing>(frame);
             profilers.SetEnabled<RenderMetrics.EndDrawing>(frame);
             profilers.SetEnabled<RenderMetrics.Lookup>(detailed);
-            profilers.SetEnabled<RenderMetrics.ShapeMatrix>(detailed);
             profilers.SetEnabled<RenderMetrics.Geometry>(detailed);
             profilers.SetEnabled<RenderMetrics.Submission>(detailed);
-            profilers.SetEnabled<RenderMetrics.Blend>(detailed);
-            profilers.SetEnabled<RenderMetrics.Edge>(calls);
             profilers.SetEnabled<RenderMetrics.Fill>(calls);
             profilers.SetEnabled<RenderMetrics.Line>(calls);
             profilers.SetEnabled<RenderMetrics.Commands>(frame);
@@ -229,11 +224,8 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.Externals
         internal RaylibShapeRenderer.ShapeProfilers GetShapeProfilers() => new()
         {
             Lookup = profilers.GetProfiler<RenderMetrics.Lookup>(),
-            ShapeMatrix = profilers.GetProfiler<RenderMetrics.ShapeMatrix>(),
             Geometry = profilers.GetProfiler<RenderMetrics.Geometry>(),
             Submission = profilers.GetProfiler<RenderMetrics.Submission>(),
-            Blend = profilers.GetProfiler<RenderMetrics.Blend>(),
-            Edge = profilers.GetProfiler<RenderMetrics.Edge>(),
             Fill = profilers.GetProfiler<RenderMetrics.Fill>(),
             Line = profilers.GetProfiler<RenderMetrics.Line>()
         };

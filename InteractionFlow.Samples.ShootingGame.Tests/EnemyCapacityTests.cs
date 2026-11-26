@@ -48,7 +48,7 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
             using var summary = new StreamWriter(path);
             using var raw = new StreamWriter(path + ".frames.csv");
             using var rendering = new StreamWriter(path + ".rendering.csv");
-            rendering.WriteLine("enemies,trial,profile_mode,frame,begin_ms,storage_ms,build_ms,drawing_ms,end_ms,lookup_sample_ms,matrix_sample_ms,geometry_sample_ms,submission_sample_ms,blend_sample_ms,commands,sampled_commands,fill_calls,line_calls,blend_calls,edge_sample_ms,fill_sample_ms,line_sample_ms,sampled_edges,sampled_fill_calls,sampled_line_calls,request_filter,game_frames,game_collision_samples,game_collision_ms");
+            rendering.WriteLine("enemies,trial,profile_mode,frame,storage_ms,build_ms,drawing_ms,end_ms,lookup_sample_ms,geometry_sample_ms,submission_sample_ms,commands,sampled_commands,fill_calls,line_calls,blend_calls,fill_sample_ms,line_sample_ms,sampled_fill_calls,sampled_line_calls,request_filter,game_frames,game_collision_samples,game_collision_ms");
             summary.WriteLine("enemies,trial,game_frames,game_fps,game_p90_ms,game_budget_pass_percent,collision_mean_ms,view_frames,view_fps,view_p90_ms,pass54,profile_mode,view_target_fps,request_filter");
             raw.WriteLine("enemies,trial,loop,frame,elapsed_ms,collision_ms");
             for (int trial = 0; trial < trials; trial++)
@@ -199,10 +199,10 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
                     Assert.Equal(r.Commands.Total, r.Lookup.SampleCount);
                 if (!useNullProfiler && mode == RenderingProfileMode.SampledCalls)
                 {
-                    Assert.Equal(hasFill ? r.Lookup.SampleCount : 0, r.Edge.SampleCount);
+                    Assert.Equal(r.Lookup.SampleCount, r.Geometry.SampleCount);
                     Assert.Equal(hasFill ? r.Lookup.SampleCount : 0, r.Fill.SampleCount);
                     Assert.Equal(hasLine ? r.Lookup.SampleCount * 32 : 0, r.Line.SampleCount);
-                    Assert.True(r.Submission.TotalTime >= r.Edge.TotalTime + r.Fill.TotalTime + r.Line.TotalTime);
+                    Assert.True(r.Submission.TotalTime >= r.Fill.TotalTime + r.Line.TotalTime);
                 }
                 if (!useNullProfiler && mode != RenderingProfileMode.Off)
                 {
@@ -214,7 +214,7 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
                 }
                 if (useNullProfiler || mode == RenderingProfileMode.Off) Assert.Equal(default, r);
                 rendering.WriteLine(FormattableString.Invariant(
-                    $"{count},{trial},{mode},{viewDurations.Count},{r.BeginDrawing.TotalTime.TotalMilliseconds:F6},{r.StorageRead.TotalTime.TotalMilliseconds:F6},{r.DrawDataBuild.TotalTime.TotalMilliseconds:F6},{r.Drawing.TotalTime.TotalMilliseconds:F6},{r.EndDrawing.TotalTime.TotalMilliseconds:F6},{r.Lookup.TotalTime.TotalMilliseconds:F6},{r.ShapeMatrix.TotalTime.TotalMilliseconds:F6},{r.Geometry.TotalTime.TotalMilliseconds:F6},{r.Submission.TotalTime.TotalMilliseconds:F6},{r.Blend.TotalTime.TotalMilliseconds:F6},{r.Commands.Total},{r.Lookup.SampleCount},{r.FillCalls.Total},{r.LineCalls.Total},{r.BlendCalls.Total},{r.Edge.TotalTime.TotalMilliseconds:F6},{r.Fill.TotalTime.TotalMilliseconds:F6},{r.Line.TotalTime.TotalMilliseconds:F6},{r.Edge.SampleCount},{r.Fill.SampleCount},{r.Line.SampleCount},{filter},{frame.Performance.Game.Frame.SampleCount},{frame.Performance.Game.Collision.SampleCount},{frame.Performance.Game.Collision.TotalTime.TotalMilliseconds:F6}"));
+                    $"{count},{trial},{mode},{viewDurations.Count},{r.StorageRead.TotalTime.TotalMilliseconds:F6},{r.DrawDataBuild.TotalTime.TotalMilliseconds:F6},{r.Drawing.TotalTime.TotalMilliseconds:F6},{r.EndDrawing.TotalTime.TotalMilliseconds:F6},{r.Lookup.TotalTime.TotalMilliseconds:F6},{r.Geometry.TotalTime.TotalMilliseconds:F6},{r.Submission.TotalTime.TotalMilliseconds:F6},{r.Commands.Total},{r.Lookup.SampleCount},{r.FillCalls.Total},{r.LineCalls.Total},{r.BlendCalls.Total},{r.Fill.TotalTime.TotalMilliseconds:F6},{r.Line.TotalTime.TotalMilliseconds:F6},{r.Fill.SampleCount},{r.Line.SampleCount},{filter},{frame.Performance.Game.Frame.SampleCount},{frame.Performance.Game.Collision.SampleCount},{frame.Performance.Game.Collision.TotalTime.TotalMilliseconds:F6}"));
                 var elapsed = Stopwatch.GetElapsedTime(frame.Start, frame.End).TotalMilliseconds;
                 raw.WriteLine(FormattableString.Invariant($"{count},{trial},view,{viewDurations.Count},{elapsed:F6},0"));
                 viewDurations.Add(elapsed);

@@ -10,4 +10,16 @@
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.5" />
     <ProjectReference Include="../InteractionFlow.Samples.ShootingGame/InteractionFlow.Samples.ShootingGame.csproj" />
   </ItemGroup>
+  <!-- Debug test runs use the same test executable built in Release as an isolated allocation worker. -->
+  <Target Name="BuildRenderingAllocationWorker" AfterTargets="Build" Condition="'$(Configuration)' == 'Debug'">
+    <MSBuild Projects="$(MSBuildProjectFullPath)" Targets="Build"
+             Properties="Configuration=Release"
+             RemoveProperties="OutputPath;OutDir;CurrentSolutionConfigurationContents;BuildingSolutionFile" />
+    <ItemGroup>
+      <_AllocationWorkerFiles Include="$(MSBuildProjectDirectory)/bin/Release/$(TargetFramework)/**/*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_AllocationWorkerFiles)"
+          DestinationFiles="@(_AllocationWorkerFiles->'$(TargetDir)allocation-worker/%(RecursiveDir)%(Filename)%(Extension)')"
+          SkipUnchangedFiles="true" />
+  </Target>
 </Project>

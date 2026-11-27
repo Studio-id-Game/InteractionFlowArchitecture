@@ -2,6 +2,7 @@ using InteractionFlow.Samples.ShootingGame.Aspects.Shared.Externals;
 using InteractionFlow.Samples.ShootingGame.Aspects.View.Externals;
 using System;
 using System.Threading;
+using System.Threading.Tasks;
 using Xunit;
 
 namespace InteractionFlow.Samples.ShootingGame.Tests
@@ -147,23 +148,61 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
         [InlineData(RenderingProfileMode.SampledShapes)]
         [InlineData(RenderingProfileMode.SampledCalls)]
         [InlineData(RenderingProfileMode.AllShapes)]
-        public void WarmScopeUseAndConsumptionDoNotAllocate(RenderingProfileMode mode)
+        public async Task WarmScopeUseAndConsumptionDoNotAllocate(RenderingProfileMode mode)
         {
+            var result = await AllocationTestProcess.RunAsync(mode, TestContext.Current.CancellationToken);
+            Assert.True(result.ExitCode == 0, result.Output);
+            Assert.Contains(AllocationTestProcess.SuccessMessage, result.Output);
+        }
+
+        [Fact]
+        public async Task IsolatedMeasurementRejectsAllocationsAfterWarmup()
+        {
+            var result = await AllocationTestProcess.RunAsync(RenderingProfileMode.Frame,
+                TestContext.Current.CancellationToken, allocateDuringMeasurement: true);
+            Assert.NotEqual(0, result.ExitCode);
+            Assert.Contains("Measurement block 1 allocated", result.Output);
+        }
+
+        internal static void MeasureAllocations(RenderingProfileMode mode, bool allocateDuringMeasurement)
+        {
+            const int requiredStableBlocks = 5;
+            const int maximumWarmupBlocks = 100;
+            const int measurementBlocks = 10;
             using var storage = new GameObjectStorage();
             var bag = new TestProfilerBag();
             var owner = new RayLibWindow(storage, bag) { ProfileMode = mode };
             owner.ConfigureProfiling();
-            for (int pass = 0; pass < 2; pass++)
+            var stableBlocks = 0;
+            for (int block = 0; block < maximumWarmupBlocks && stableBlocks < requiredStableBlocks; block++)
             {
-                var before = GC.GetAllocatedBytesForCurrentThread();
-                for (int frame = 0; frame < 128; frame++)
-                {
-                    Produce(bag, owner, mode, frame & 63);
-                    owner.CollectPerformance();
-                }
-                var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
-                if (pass == 1) Assert.Equal(0, allocated);
+                stableBlocks = MeasureBlock(bag, owner, mode, false) == 0 ? stableBlocks + 1 : 0;
             }
+
+            if (stableBlocks < requiredStableBlocks)
+                throw new InvalidOperationException($"Warmup did not stabilize within {maximumWarmupBlocks} blocks.");
+
+            // Warmup may adapt; every subsequent measurement must pass without retries.
+            for (int block = 1; block <= measurementBlocks; block++)
+            {
+                var allocated = MeasureBlock(bag, owner, mode, allocateDuringMeasurement);
+                if (allocated != 0)
+                    throw new InvalidOperationException($"Measurement block {block} allocated {allocated} bytes ({mode}).");
+            }
+        }
+
+        private static long MeasureBlock(IPerformanceProfilerBag bag, RayLibWindow owner,
+            RenderingProfileMode mode, bool allocate)
+        {
+            var before = GC.GetAllocatedBytesForCurrentThread();
+            for (int frame = 0; frame < 128; frame++)
+            {
+                Produce(bag, owner, mode, frame & 63);
+                owner.CollectPerformance();
+                // Negative control: allocations introduced after warmup must still fail the test.
+                if (allocate) GC.KeepAlive(new byte[32]);
+            }
+            return GC.GetAllocatedBytesForCurrentThread() - before;
         }
 
         private static void Produce(IPerformanceProfilerBag bag, RayLibWindow owner, RenderingProfileMode mode, int offset)

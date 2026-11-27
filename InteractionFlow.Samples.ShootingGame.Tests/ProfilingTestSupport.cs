@@ -16,24 +16,34 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
         {
             public readonly PerformanceProfiler Profiler = new();
             public readonly PerformanceProfilerCustom Custom = custom;
-            public volatile bool Enabled;
         }
         private readonly ConcurrentDictionary<Type, Entry> entries = new();
         private Entry Get<T>() where T : PerformanceProfilerCustom, new() => entries.GetOrAdd(typeof(T), static _ => new Entry(new T()));
         public PerformanceProfiler? GetProfiler<T>() where T : PerformanceProfilerCustom, new()
         {
             var entry = Get<T>();
-            return entry.Enabled ? entry.Profiler : null;
+            return entry.Profiler;
         }
         public T? GetCustomProfiler<T>() where T : PerformanceProfilerCustom, new()
         {
             var entry = Get<T>();
-            return entry.Enabled ? (T)entry.Custom : null;
+            return (T)entry.Custom;
         }
-        public void SetEnabled<T>(bool enabled) where T : PerformanceProfilerCustom, new() => Get<T>().Enabled = enabled;
+        public void SetEnabled<T>(bool enabled) where T : PerformanceProfilerCustom, new()
+        {
+            var entry = Get<T>();
+            entry.Profiler.SetEnabled(enabled);
+            entry.Custom.SetEnabled(enabled);
+        }
         public override void ForceResetMemoryState()
         {
-            foreach (var entry in entries.Values) { entry.Profiler.Clear(); entry.Custom.Clear(); entry.Enabled = false; }
+            foreach (var entry in entries.Values)
+            {
+                entry.Profiler.SetEnabled(false);
+                entry.Custom.SetEnabled(false);
+                entry.Profiler.Clear();
+                entry.Custom.Clear();
+            }
         }
         public void EnableGame()
         {

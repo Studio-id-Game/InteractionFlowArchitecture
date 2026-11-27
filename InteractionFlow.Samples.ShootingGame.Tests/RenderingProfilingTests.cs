@@ -21,13 +21,13 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
             var bag = new TestProfilerBag();
             var owner = new RayLibWindow(storage, bag) { ProfileMode = mode };
             owner.ConfigureProfiling();
-            Assert.Equal(coarse, bag.GetProfiler<RenderMetrics.Drawing>() is not null);
+            Assert.Equal(coarse, bag.GetProfiler<RenderMetrics.Drawing>()!.IsEnabled);
             var handles = owner.GetShapeProfilers();
-            Assert.Equal(detail, handles.Lookup is not null);
-            Assert.Equal(detail, handles.Geometry is not null);
-            Assert.Equal(detail, handles.Submission is not null);
-            Assert.Equal(calls, handles.Fill is not null);
-            Assert.Equal(calls, handles.Line is not null);
+            Assert.Equal(detail, handles.Lookup!.IsEnabled);
+            Assert.Equal(detail, handles.Geometry!.IsEnabled);
+            Assert.Equal(detail, handles.Submission!.IsEnabled);
+            Assert.Equal(calls, handles.Fill!.IsEnabled);
+            Assert.Equal(calls, handles.Line!.IsEnabled);
         }
 
         [Theory]
@@ -131,15 +131,15 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
             var bag = new TestProfilerBag();
             var owner = new RayLibWindow(storage, bag) { ProfileMode = RenderingProfileMode.SampledCalls };
             owner.ConfigureProfiling();
-            Assert.NotNull(owner.GetShapeProfilers().Fill);
+            Assert.True(owner.GetShapeProfilers().Fill!.IsEnabled);
             owner.ProfileMode = RenderingProfileMode.Off;
             owner.ConfigureProfiling();
-            Assert.Null(owner.GetShapeProfilers().Fill);
-            Assert.Null(bag.GetProfiler<RenderMetrics.Drawing>());
+            Assert.False(owner.GetShapeProfilers().Fill!.IsEnabled);
+            Assert.False(bag.GetProfiler<RenderMetrics.Drawing>()!.IsEnabled);
             owner.ProfileMode = RenderingProfileMode.AllShapes;
             owner.ConfigureProfiling();
-            Assert.NotNull(owner.GetShapeProfilers().Geometry);
-            Assert.Null(owner.GetShapeProfilers().Fill);
+            Assert.True(owner.GetShapeProfilers().Geometry!.IsEnabled);
+            Assert.False(owner.GetShapeProfilers().Fill!.IsEnabled);
         }
 
         [Theory]

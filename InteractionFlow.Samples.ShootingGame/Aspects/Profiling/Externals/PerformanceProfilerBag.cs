@@ -13,16 +13,16 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Profiling.Externals
 
         private static class StaticBag<T> where T : PerformanceProfilerCustom, new()
         {
-            private static bool enabled;
             private static readonly PerformanceProfiler profiler = new();
             private static readonly T customProfiler = new();
 
-            public static PerformanceProfiler? Profiler => Enabled ? profiler : null;
-            public static T? CustomProfiler => Enabled ? customProfiler : null;
-            public static bool Enabled
+            public static PerformanceProfiler Profiler => profiler;
+            public static T CustomProfiler => customProfiler;
+
+            public static void SetEnabled(bool value)
             {
-                get => Volatile.Read(ref enabled);
-                set => Volatile.Write(ref enabled, value);
+                profiler.SetEnabled(value);
+                customProfiler.SetEnabled(value);
             }
 
             static StaticBag()
@@ -31,13 +31,14 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Profiling.Externals
 
                 forceReset += () =>
                 {
-                    profiler?.Clear();
-                    customProfiler?.Clear();
-                    Enabled = false;
+                    SetEnabled(false);
+                    profiler.Clear();
+                    customProfiler.Clear();
                 };
             }
         }
 
+        // The owner must finish all measurements before resetting shared profiler state.
         public override void ForceResetMemoryState()
         {
             Action? reset;
@@ -55,6 +56,6 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Profiling.Externals
 
         // この呼び出しはSingleスレッドを想定していいと思う
         public void SetEnabled<T>(bool enabled) where T : PerformanceProfilerCustom, new()
-            => StaticBag<T>.Enabled = enabled;
+            => StaticBag<T>.SetEnabled(enabled);
     }
 }

@@ -38,6 +38,18 @@ Listは成功・失敗にかかわらずフレーム末尾でクリアし、次�
 計測版では、各項目を`SetEnabled<T>(true)`で有効化します。
 識別子に`PerformanceProfilerCustom`の派生型を使うことで、独自の集計機能も追加できます。
 
+通常のBagは、有効状態にかかわらず同じ計測器を返します。空実装は`null`を返すため、Portの戻り値はnullableです。
+標準計測器とCustomの基底クラスは、初期状態が無効の読み取り専用`IsEnabled`を提供し、
+Bagの`SetEnabled<T>()`が双方の`internal SetEnabled()`を呼び出します。
+有効状態の変更は単一スレッドから行い、双方を同時に切り替える保証は持ちません。
+
+通常Scope・BatchScopeは各Measureメソッドから取得します。Measureは有効状態を一度確認し、無効なら`default`を返します。
+取得したScopeはその時点の状態を保持し、途中の切り替えは次のMeasure呼び出しから反映します。
+無効なScopeは計測・記録を行いません。Customの派生実装も、計測開始時に`IsEnabled`を確認します。
+無効化では蓄積済みデータを消去せず、Snapshotで回収できます。
+`Clear()`は有効状態を変えずに蓄積値を消し、Bagの`ForceResetMemoryState()`は双方を無効化してから消去します。
+いずれの消去も、未完了の計測がないタイミングで利用側が呼び出します。実行中のScopeの失効・世代管理は行いません。
+
 計測項目は`Aspects/Gameplay/Profiling/Entities/GameMetrics`と
 `Aspects/View/Profiling/Entities/RenderMetrics`に配置しています。
 計測するInteraction・ExternalはPortへの依存を宣言し、取得した計測器を使います。

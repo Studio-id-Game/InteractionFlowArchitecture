@@ -4,15 +4,22 @@ using System.Threading;
 
 namespace InteractionFlow.Samples.ShootingGame.Aspects.Profiling.Entities
 {
+    /// <summary>Measure methods capture the enabled state; returned scopes retain it until disposed.</summary>
     internal sealed class PerformanceProfiler
     {
+        private bool enabled;
+
+        public bool IsEnabled => Volatile.Read(ref enabled);
+
+        internal void SetEnabled(bool value) => Volatile.Write(ref enabled, value);
+
         public struct TimeScope : IDisposable
         {
             private PerformanceProfiler? data;
 
             private readonly long start;
 
-            public TimeScope(PerformanceProfiler data)
+            internal TimeScope(PerformanceProfiler data)
             {
                 this.data = data;
                 start = Stopwatch.GetTimestamp();
@@ -24,7 +31,8 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Profiling.Entities
             {
                 var target = data;
                 data = null;
-                target?.Update(Stopwatch.GetTimestamp() - start);
+                if (target is not null)
+                    target.Update(Stopwatch.GetTimestamp() - start);
             }
         }
 
@@ -32,7 +40,7 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Profiling.Entities
         {
             private PerformanceProfiler? data;
 
-            public CountScope(PerformanceProfiler data)
+            internal CountScope(PerformanceProfiler data)
             {
                 this.data = data;
             }
@@ -63,7 +71,7 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Profiling.Entities
             private long minTicks;
             private long maxTicks;
 
-            public TimeBatchScope(PerformanceProfiler data)
+            internal TimeBatchScope(PerformanceProfiler data)
             {
                 this.data = data;
                 start = 0;
@@ -119,7 +127,7 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Profiling.Entities
             private long min;
             private long max;
 
-            public CountBatchScope(PerformanceProfiler data)
+            internal CountBatchScope(PerformanceProfiler data)
             {
                 this.data = data;
                 sampleCount = 0;
@@ -224,6 +232,7 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Profiling.Entities
             return ret;
         }
 
+        /// <summary>Clears accumulated data without changing IsEnabled. Call only after all scopes have completed.</summary>
         public void Clear()
         {
             using var lockScope = gate.EnterScope();
@@ -236,22 +245,26 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Profiling.Entities
 
         public TimeScope TimeMeasure()
         {
+            if (!IsEnabled) return default;
             return new TimeScope(this);
         }
 
         public CountScope CountMeasure()
         {
+            if (!IsEnabled) return default;
             return new CountScope(this);
         }
 
         public TimeBatchScope TimeBatchMeasure()
         {
+            if (!IsEnabled) return default;
             // Start/Stop delimit intervals. Dispose closes an active interval and publishes the batch.
             return new TimeBatchScope(this);
         }
 
         public CountBatchScope CountBatchMeasure()
         {
+            if (!IsEnabled) return default;
             return new CountBatchScope(this);
         }
     }

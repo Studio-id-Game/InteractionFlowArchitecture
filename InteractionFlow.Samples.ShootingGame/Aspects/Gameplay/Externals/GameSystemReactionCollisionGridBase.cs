@@ -17,6 +17,9 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Externals
     internal abstract class GameSystemReactionCollisionGridBase(IGameObjectStorage gameObjectStorage, IPerformanceProfilerBag profilers, params IDependencyNode[] dependencies)
         : Reaction([gameObjectStorage, profilers, .. dependencies]), IGameSystemReactionPort
     {
+        protected IGameObjectStorage GameObjectStorage => gameObjectStorage;
+        protected IPerformanceProfilerBag Profilers => profilers;
+
         private readonly PerformanceProfiler? profiler_ObjectUpdate = profilers.GetProfiler<GameMetrics.ObjectUpdate>();
         private readonly PerformanceProfiler? profiler_Collision = profilers.GetProfiler<GameMetrics.Collision>();
         private readonly PerformanceProfiler? profiler_Registration = profilers.GetProfiler<GameMetrics.Registration>();

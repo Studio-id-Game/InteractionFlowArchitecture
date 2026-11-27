@@ -1,7 +1,9 @@
 using InteractionFlow.Core.Entities.Contexts;
+using InteractionFlow.Core.ResultAPI.Entities;
 using InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Entities;
 using InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.ExternalPorts;
 using InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Profiling.Entities;
+using InteractionFlow.Samples.ShootingGame.Aspects.Profiling.Entities;
 using InteractionFlow.Samples.ShootingGame.Aspects.Profiling.ExternalPorts;
 using InteractionFlow.Samples.ShootingGame.Aspects.Shared.Entities;
 using InteractionFlow.Samples.ShootingGame.Aspects.Shared.ExternalPorts;
@@ -12,34 +14,34 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Externals
     internal sealed class GameSystemReactionCollisionGrid(IGameObjectStorage gameObjectStorage, IPerformanceProfilerBag profilers) :
         GameSystemReactionCollisionGridBase(gameObjectStorage, profilers), IGameSystemReactionPort
     {
+        readonly PerformanceProfiler? profiler_Objects = profilers.GetProfiler<GameMetrics.Objects>();
+
         public override ReactionEnd Init()
         {
             Console.WriteLine("Game Init");
-            var player = gameObjectStorage.GetOrCreateSafe(GameObjectId.New(id => new Player(id))).WithoutValue;
-            if (player.HasError(out _))
-                return GetEnd(player);
 
-            var enemy = gameObjectStorage.GetOrCreateSafe(GameObjectId.New(id => new Enemy(id))).WithoutValue;
-            if (enemy.HasError(out _))
-                return GetEnd(enemy);
+            var result = GameObjectStorage.GetOrCreateSafe(GameObjectId.New(id => new Player(id))).WithoutValue
+                .Then(() => GameObjectStorage.GetOrCreateSafe(GameObjectId.New(id => new Enemy(id))).WithoutValue)
+                .IfSuccess(() =>
+                {
+                    if (profiler_Objects is null) return;
 
-            var objects = profilers.GetProfiler<GameMetrics.Objects>();
-            if (objects is not null)
-            {
-                using var count = objects.CountMeasure();
-                count.Set(gameObjectStorage.GetCountSafe());
-            }
+                    using var count = profiler_Objects.CountMeasure();
+                    count.Set(GameObjectStorage.GetCountSafe());
+                });
 
-            return GetEnd();
+            return GetEnd(result);
         }
 
         public override ReactionEnd Exit(GameSystemControll? systemControll)
         {
             Console.WriteLine("Game Exit");
+
             if (systemControll != null)
             {
                 systemControll.NextStep = GameSystemControll.GameStep.ExitGame;
             }
+
             return GetEnd();
         }
     }

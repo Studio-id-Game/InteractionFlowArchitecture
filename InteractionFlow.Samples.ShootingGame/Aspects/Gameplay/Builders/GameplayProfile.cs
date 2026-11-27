@@ -15,7 +15,11 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Builders
                 .UseFunction<IGameSystemReactionPort, GameSystemReaction>()
                 .UseInteraction<GameUpdate>()
                 .UseInteraction<GameExit>()
-                .UseSystemFlow<GameLoop>();
+                .UseInteraction<MenuUpdate>()
+                .UseInteraction<MenuExit>()
+                .UseSystemFlow<SystemLoop>()
+                .UseSystemFlow<MainGameplay>()
+                .UseSystemFlow<StartMenu>();
         }
     }
 }

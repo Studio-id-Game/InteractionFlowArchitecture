@@ -70,7 +70,7 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
                 .UseFunction<ICancellationPort, ConsoleCancellationHandling>();
             using var scope = builder.BuildScope();
             using var init = scope.BuildSystemFlow<InitSystemFlow, FlowContext>();
-            using var game = scope.BuildSystemFlow<GameLoop, IFlowContext>();
+            using var game = scope.BuildSystemFlow<MainGameplay, IFlowContext>();
             using var context = new FlowContext();
             var initialized = await init.ExecuteAsync(context);
             Assert.False(initialized.HasException, initialized.Exception?.ToString());
@@ -78,7 +78,6 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
             context.GetRequired<Controll>().Write(default, false, false, false, true);
             var end = await gameTask.WaitAsync(TimeSpan.FromSeconds(3), TestContext.Current.CancellationToken);
             Assert.False(end.HasException, end.Exception?.ToString());
-            Assert.True(context.GetRequired<ControllView>().Read().Close);
 
         }
 
@@ -104,7 +103,7 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
             var bag = new TestProfilerBag();
             bag.EnableGame();
             var reader = new RayLibWindow(storage, bag);
-            var system = new GridGameSystemReaction(storage, bag);
+            var system = new GameSystemReactionCollisionGrid(storage, bag);
             var info = new GameObjectUpdateInfo(world, new Controll());
 
 
@@ -150,7 +149,7 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
             var bag = new TestProfilerBag();
             bag.EnableGame();
             var reader = new RayLibWindow(storage, bag);
-            IGameSystemReactionPort system = grid ? new GridGameSystemReaction(storage, bag) : new GameSystemReaction(storage, bag);
+            IGameSystemReactionPort system = grid ? new GameSystemReactionCollisionGrid(storage, bag) : new GameSystemReaction(storage, bag);
             var info = new GameObjectUpdateInfo(world, new Controll());
 
             for (int frame = 0; frame < 3; frame++)

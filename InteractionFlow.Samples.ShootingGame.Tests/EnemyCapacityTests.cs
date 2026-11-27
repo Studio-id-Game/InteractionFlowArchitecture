@@ -111,7 +111,7 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
             var updateInfo = new GameObjectUpdateInfo(world, input);
             using var context = new FlowContext().With(world).With(input)
                 .With(updateInfo).With(new GameObjectCollisionInfo(world)).With(new DrawSystem());
-            var update = new GameUpdate(exceptions, cancellation, new GridGameSystemReaction(storage, bag), storage, bag);
+            var update = new GameUpdate(exceptions, cancellation, new GameSystemReactionCollisionGrid(storage, bag), storage, bag);
             var window = new RayLibWindow(storage, bag) { RequestFilter = filter, ProfileMode = mode };
             var open = new ViewOpen(exceptions, cancellation, window);
             var view = new ViewUpdate(exceptions, cancellation, new BenchmarkInput(), window);

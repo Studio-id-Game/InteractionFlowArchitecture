@@ -157,7 +157,7 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
                 bag.SetEnabled<GameMetrics.Collision>(true);
                 bag.SetEnabled<GameMetrics.Registration>(true);
                 window = new RayLibWindow(storage, bag);
-                system = grid ? new GridGameSystemReaction(storage, bag) : new GameSystemReaction(storage, bag);
+                system = grid ? new GameSystemReactionCollisionGrid(storage, bag) : new GameSystemReaction(storage, bag);
             }
 
             public void Step()

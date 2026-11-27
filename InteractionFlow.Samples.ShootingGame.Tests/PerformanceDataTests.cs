@@ -50,7 +50,6 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
             Assert.True(snapshot.Frame.TotalTime >= snapshot.Wait.TotalTime);
             Assert.Equal(2, snapshot.Objects.Max);
             Assert.Equal(GameObjectLifeTime.Awaik, storage.GetOrCreateSafe(child).Value!.State);
-            Assert.True(view.Read().Close);
             Assert.Equal(0, reader.CollectPerformance().Game.Frame.SampleCount);
             Assert.Equal(1, snapshot.Frame.SampleCount);
         }
@@ -73,7 +72,6 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
             Assert.True(snapshot.ObjectUpdate.TotalTime > TimeSpan.Zero);
             Assert.Equal(0, snapshot.Collision.SampleCount);
             Assert.Equal(0, snapshot.Registration.SampleCount);
-            Assert.True(view.Read().Close);
         }
 
         [Fact]
@@ -121,12 +119,12 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
             Assert.True(input.Read().Exit);
         }
 
-        private static GameLoop CreateGameLoop(GameObjectStorage storage, IPerformanceProfilerBag bag)
+        private static MainGameplay CreateGameLoop(GameObjectStorage storage, IPerformanceProfilerBag bag)
         {
             var system = new GameSystemReaction(storage, bag);
             var exceptions = new ConsoleExceptionHandling();
             var cancellation = new ConsoleCancellationHandling();
-            return new GameLoop(new GameUpdate(exceptions, cancellation, system, storage, bag), new GameExit(exceptions, cancellation, system));
+            return new MainGameplay(new GameUpdate(exceptions, cancellation, system, storage, bag), new GameExit(exceptions, cancellation, system));
         }
 
         private sealed class FrameProbe(GameObjectId id, Action<List<GameObjectId>>? update, Action? collision = null) : GameObject(id)

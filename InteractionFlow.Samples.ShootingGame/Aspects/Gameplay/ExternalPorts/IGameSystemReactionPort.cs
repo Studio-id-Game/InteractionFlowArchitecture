@@ -1,5 +1,6 @@
 using InteractionFlow.Core.Entities.Contexts;
 using InteractionFlow.Core.ExternalPorts;
+using InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Entities;
 using InteractionFlow.Samples.ShootingGame.Aspects.Shared.Entities;
 
 namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.ExternalPorts
@@ -10,6 +11,6 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.ExternalPorts
 
         ReactionEnd Update(GameObjectUpdateInfo updateInfo, GameObjectCollisionInfo collisionInfo);
 
-        ReactionEnd GameExit();
+        ReactionEnd Exit(GameSystemControll? systemControll);
     }
 }

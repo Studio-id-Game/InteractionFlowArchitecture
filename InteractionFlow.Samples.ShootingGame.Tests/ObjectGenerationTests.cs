@@ -208,7 +208,7 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
             var system = new GameSystemReaction(storage, new PerformanceProfilerBagNull());
             var exceptions = new ConsoleExceptionHandling();
             var cancellation = new ConsoleCancellationHandling();
-            var loop = new GameLoop(new GameUpdate(exceptions, cancellation, system, storage, new PerformanceProfilerBagNull()),
+            var loop = new MainGameplay(new GameUpdate(exceptions, cancellation, system, storage, new PerformanceProfilerBagNull()),
                 new GameExit(exceptions, cancellation, system));
             var input = new Controll();
             var view = new ControllView();
@@ -217,7 +217,6 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
 
             var end = await loop.ExecuteAsync(context).WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
             Assert.False(end.HasException, end.Exception?.ToString());
-            Assert.True(view.Read().Close);
         }
 
         [Fact]
@@ -229,7 +228,7 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
                 .UseFunction<ICancellationPort, ConsoleCancellationHandling>();
             using var scope = builder.BuildScope();
             using var init = scope.BuildSystemFlow<InitSystemFlow, FlowContext>();
-            using var game = scope.BuildSystemFlow<GameLoop, IFlowContext>();
+            using var game = scope.BuildSystemFlow<MainGameplay, IFlowContext>();
             using var context = new FlowContext();
             var initialized = await init.ExecuteAsync(context);
             Assert.False(initialized.HasException, initialized.Exception?.ToString());
@@ -238,7 +237,6 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
 
             var end = await game.ExecuteAsync(context).WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
             Assert.False(end.HasException, end.Exception?.ToString());
-            Assert.True(context.GetRequired<ControllView>().Read().Close);
         }
 
         private static void RunFrame(GameSystemReaction system, GameObjectUpdateInfo info)

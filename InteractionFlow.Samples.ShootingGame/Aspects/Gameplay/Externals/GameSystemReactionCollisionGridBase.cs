@@ -1,9 +1,11 @@
+using InteractionFlow.Core.Entities.Architectures;
 using InteractionFlow.Core.Entities.Contexts;
 using InteractionFlow.Core.Externals;
 using InteractionFlow.Core.ResultAPI.Entities;
 using InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Entities;
 using InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.ExternalPorts;
 using InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Profiling.Entities;
+using InteractionFlow.Samples.ShootingGame.Aspects.Profiling.Entities;
 using InteractionFlow.Samples.ShootingGame.Aspects.Profiling.ExternalPorts;
 using InteractionFlow.Samples.ShootingGame.Aspects.Shared.Entities;
 using InteractionFlow.Samples.ShootingGame.Aspects.Shared.ExternalPorts;
@@ -12,8 +14,13 @@ using System.Collections.Generic;
 
 namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Externals
 {
-    internal sealed class GridGameSystemReaction(IGameObjectStorage gameObjectStorage, IPerformanceProfilerBag profilers) : Reaction(gameObjectStorage, profilers), IGameSystemReactionPort
+    internal abstract class GameSystemReactionCollisionGridBase(IGameObjectStorage gameObjectStorage, IPerformanceProfilerBag profilers, params IDependencyNode[] dependencies)
+        : Reaction([gameObjectStorage, profilers, .. dependencies]), IGameSystemReactionPort
     {
+        private readonly PerformanceProfiler? profiler_ObjectUpdate = profilers.GetProfiler<GameMetrics.ObjectUpdate>();
+        private readonly PerformanceProfiler? profiler_Collision = profilers.GetProfiler<GameMetrics.Collision>();
+        private readonly PerformanceProfiler? profiler_Registration = profilers.GetProfiler<GameMetrics.Registration>();
+
         private readonly List<GameObject> gameObjectsCopy = [];
         private readonly List<GameObjectId> additions = [];
         private readonly CollisionGrid collisionGrid = new();
@@ -25,45 +32,31 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Externals
             additions.Clear();
         }
 
+        public abstract ReactionEnd Init();
 
-        public ReactionEnd Init()
-        {
-            Console.WriteLine("Game Init");
-            return GetEnd();
-        }
-
-        public ReactionEnd GameExit()
-        {
-            Console.WriteLine("Game Exit");
-            return GetEnd();
-        }
+        public abstract ReactionEnd Exit(GameSystemControll? systemControll);
 
         public ReactionEnd Update(GameObjectUpdateInfo updateInfo, GameObjectCollisionInfo collisionInfo)
         {
-            var updating = profilers.GetProfiler<GameMetrics.ObjectUpdate>();
-            var collision = profilers.GetProfiler<GameMetrics.Collision>();
-            var registration = profilers.GetProfiler<GameMetrics.Registration>();
             try
             {
-                additions.Clear();
-                gameObjectStorage.GetObjectsSafe(gameObjectsCopy);
-                var result = (updateInfo, collisionInfo).AsResult()
+                PreUpdate();
+
+                var result = (this, updateInfo, collisionInfo).AsResult()
                     .Then(arg =>
                     {
-                        (updateInfo, collisionInfo) = arg;
-                        using var measurement = updating?.TimeMeasure() ?? default;
-                        return UpdateObjects(updateInfo).WithValue(arg);
+                        var (@this, updateInfo, collisionInfo) = arg;
+                        return @this.ObjectUpdate(updateInfo).WithValue(arg);
                     })
                     .Then(arg =>
                     {
-                        (updateInfo, collisionInfo) = arg;
-                        using var measurement = collision?.TimeMeasure() ?? default;
-                        return UpdateCollision(collisionInfo).WithValue(arg);
+                        var (@this, updateInfo, collisionInfo) = arg;
+                        return @this.Collision(collisionInfo).WithValue(arg);
                     })
-                    .Then(_ =>
+                    .Then(arg =>
                     {
-                        using var measurement = registration?.TimeMeasure() ?? default;
-                        return AddObjects();
+                        var (@this, updateInfo, collisionInfo) = arg;
+                        return @this.Registration();
                     });
 
                 return GetEnd(result);
@@ -74,14 +67,24 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Externals
             }
             finally
             {
-                additions.Clear();
+                PostUpdate();
             }
-
-
         }
 
-        private Result UpdateObjects(GameObjectUpdateInfo updateInfo)
+        protected virtual void PreUpdate()
         {
+            additions.Clear();
+            gameObjectStorage.GetObjectsSafe(gameObjectsCopy);
+        }
+
+        protected virtual void PostUpdate()
+        {
+            additions.Clear();
+        }
+
+        private Result ObjectUpdate(GameObjectUpdateInfo updateInfo)
+        {
+            using var measurement = profiler_ObjectUpdate?.TimeMeasure() ?? default;
 
             try
             {
@@ -108,20 +111,10 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Externals
 
         }
 
-        private Result AddObjects()
+        private Result Collision(GameObjectCollisionInfo collisionInfo)
         {
-            foreach (var objectId in additions)
-            {
-                var result = gameObjectStorage.GetOrCreateSafe(objectId).WithoutValue;
-                if (result.HasError(out _))
-                    return result;
-            }
+            using var measurement = profiler_Collision?.TimeMeasure() ?? default;
 
-            return Result.Success;
-        }
-
-        private Result UpdateCollision(GameObjectCollisionInfo collisionInfo)
-        {
             try
             {
                 var useGrid = collisionGrid.Build(gameObjectsCopy, collisionInfo.World);
@@ -161,6 +154,21 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Externals
             {
                 return e;
             }
+        }
+
+        private Result Registration()
+        {
+            using var measurement = profiler_Registration?.TimeMeasure() ?? default;
+
+            foreach (var objectId in additions)
+            {
+                var result = gameObjectStorage.GetOrCreateSafe(objectId).WithoutValue;
+                if (result.HasError(out _))
+                    return result;
+            }
+
+            additions.Clear();
+            return Result.Success;
         }
     }
 }

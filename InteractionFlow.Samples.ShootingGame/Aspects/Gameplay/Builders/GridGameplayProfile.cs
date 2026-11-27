@@ -12,10 +12,14 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Builders
         public void Configure(IScopeServices builder)
         {
             builder
-                .UseFunction<IGameSystemReactionPort, GridGameSystemReaction>()
+                .UseFunction<IGameSystemReactionPort, GameSystemReactionCollisionGrid>()
                 .UseInteraction<GameUpdate>()
                 .UseInteraction<GameExit>()
-                .UseSystemFlow<GameLoop>();
+                .UseInteraction<MenuUpdate>()
+                .UseInteraction<MenuExit>()
+                .UseSystemFlow<SystemLoop>()
+                .UseSystemFlow<MainGameplay>()
+                .UseSystemFlow<StartMenu>();
         }
     }
 }

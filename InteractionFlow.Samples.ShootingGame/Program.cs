@@ -29,7 +29,7 @@ namespace InteractionFlow.Samples.ShootingGame
 
             using var scope = builder.BuildScope();
             using var init = scope.BuildSystemFlow<InitSystemFlow, FlowContext>();
-            using var gameLoop = scope.BuildSystemFlow<GameLoop, IFlowContext>();
+            using var gameLoop = scope.BuildSystemFlow<SystemLoop, IFlowContext>();
             using var viewLoop = scope.BuildSystemFlow<ViewLoop, IFlowContext>();
 
             using var context = new FlowContext();

@@ -1,6 +1,7 @@
 using InteractionFlow.Core.Entities.Contexts;
 using InteractionFlow.Core.Externals;
 using InteractionFlow.Core.ResultAPI.Entities;
+using InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Entities;
 using InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.ExternalPorts;
 using InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Profiling.Entities;
 using InteractionFlow.Samples.ShootingGame.Aspects.Profiling.ExternalPorts;
@@ -29,9 +30,13 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Externals
             return GetEnd();
         }
 
-        public ReactionEnd GameExit()
+        public ReactionEnd Exit(GameSystemControll? systemControll)
         {
             Console.WriteLine("Game Exit");
+            if (systemControll != null)
+            {
+                systemControll.NextStep = GameSystemControll.GameStep.ExitGame;
+            }
             return GetEnd();
         }
 

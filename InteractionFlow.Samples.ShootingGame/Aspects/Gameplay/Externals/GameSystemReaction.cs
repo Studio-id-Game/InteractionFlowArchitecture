@@ -27,6 +27,21 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Externals
         public ReactionEnd Init()
         {
             Console.WriteLine("Game Init");
+            var player = gameObjectStorage.GetOrCreateSafe(GameObjectId.New(id => new Player(id))).WithoutValue;
+            if (player.HasError(out _))
+                return GetEnd(player);
+
+            var enemy = gameObjectStorage.GetOrCreateSafe(GameObjectId.New(id => new Enemy(id))).WithoutValue;
+            if (enemy.HasError(out _))
+                return GetEnd(enemy);
+
+            var objects = profilers.GetProfiler<GameMetrics.Objects>();
+            if (objects is not null)
+            {
+                using var count = objects.CountMeasure();
+                count.Set(gameObjectStorage.GetCountSafe());
+            }
+
             return GetEnd();
         }
 

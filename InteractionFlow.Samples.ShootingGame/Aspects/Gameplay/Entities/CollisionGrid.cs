@@ -25,6 +25,41 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Entities
             outsideHead = -1;
         }
 
+        public void Collision(List<GameObject> gameObjectsCopy, GameObjectCollisionInfo collisionInfo)
+        {
+            var collisionGrid = this;
+            var useGrid = collisionGrid.Build(gameObjectsCopy, collisionInfo.World);
+            Span<int> candidateCursors = stackalloc int[10];
+            for (int i = 0; i < gameObjectsCopy.Count; i++)
+            {
+                var go_i = gameObjectsCopy[i];
+
+                if (useGrid)
+                {
+                    if (!collisionGrid.IsParticipating(i))
+                        continue;
+                    foreach (var j in collisionGrid.FindCandidates(i, candidateCursors))
+                    {
+                        GameObject.Collision(collisionInfo, go_i, gameObjectsCopy[j]);
+                    }
+                    continue;
+                }
+
+                if (go_i.State != GameObjectLifeTime.Living)
+                    continue;
+
+                for (int j = i + 1; j < gameObjectsCopy.Count; j++)
+                {
+                    var go_j = gameObjectsCopy[j];
+
+                    if (go_j.State != GameObjectLifeTime.Living)
+                        continue;
+
+                    GameObject.Collision(collisionInfo, go_i, go_j);
+                }
+            }
+        }
+
         public bool Build(List<GameObject> objects, in WorldData world)
         {
             Clear();

@@ -5,9 +5,9 @@ using InteractionFlow.Samples.ShootingGame.Aspects.Shared.Entities;
 
 namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.ExternalPorts
 {
-    internal interface IGameSystemReactionPort : IReactionPort
+    internal interface ISystemReactionPort : IReactionPort
     {
-        ReactionEnd Init();
+        ReactionEnd Init(GameSystemControll? systemControll);
 
         ReactionEnd Update(GameObjectUpdateInfo updateInfo, GameObjectCollisionInfo collisionInfo);
 

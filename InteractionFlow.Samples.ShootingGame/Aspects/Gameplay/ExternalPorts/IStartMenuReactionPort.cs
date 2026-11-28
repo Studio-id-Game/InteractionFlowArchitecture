@@ -1,6 +1,6 @@
 namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.ExternalPorts
 {
-    internal interface IStartMenuReactionPort : IGameSystemReactionPort
+    internal interface IStartMenuReactionPort : ISystemReactionPort
     {
 
     }

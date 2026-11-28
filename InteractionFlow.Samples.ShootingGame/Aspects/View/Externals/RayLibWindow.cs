@@ -20,8 +20,11 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.Externals
 
         private sealed class PerformanceChecker(IPerformanceProfilerBag bag)
         {
+            private const float RemainingTime = 0.1f;
+
+            public bool VisibleDetail { get; set; } = false;
             private PerformanceSnapshot accumulated;
-            private float remaining = 1f;
+            private float remaining = RemainingTime;
             public string Text { get; private set; } = string.Empty;
 
             // This is the sole consumer of destructive profiler reads.
@@ -34,8 +37,7 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.Externals
                 if (remaining > 0) return;
                 var game = accumulated.Game;
                 var view = accumulated.Render;
-                Text =
-                    $"Objects: {game.Objects.Max:0000}\n" +
+                Text = VisibleDetail ? $"Objects: {game.Objects.Max:0000}\n" +
                     $"View: {view.Frame.AverageTime.TotalSeconds / world.DeltaSeconds:0.00}\n" +
                     $"\tCollect: {(view.StorageRead.AverageTime + view.DrawDataBuild.AverageTime).TotalSeconds / world.DeltaSeconds:0.00}\n" +
                     $"\tDraw: {view.Drawing.AverageTime.TotalSeconds / world.DeltaSeconds:0.00}\n" +
@@ -44,15 +46,16 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.Externals
                     $"\tUpdate: {game.ObjectUpdate.AverageTime.TotalSeconds / world.DeltaSeconds:0.00}\n" +
                     $"\tRegistration: {game.Registration.AverageTime.TotalSeconds / world.DeltaSeconds:0.00}\n" +
                     $"\tCollision: {game.Collision.AverageTime.TotalSeconds / world.DeltaSeconds:0.00}\n" +
-                    $"\tWait: {game.Wait.AverageTime.TotalSeconds / world.DeltaSeconds:0.00}\n";
+                    $"\tWait: {game.Wait.AverageTime.TotalSeconds / world.DeltaSeconds:0.00}\n"
+                    : $"{game.Objects.Max:0000} Objects\n{1.0 / game.Frame.AverageTime.TotalSeconds:0} TPS\n{1.0 / view.Frame.AverageTime.TotalSeconds:0} FPS";
                 accumulated = default;
-                remaining = 1f;
+                remaining = RemainingTime;
             }
 
             public void Clear()
             {
                 accumulated = default;
-                remaining = 1f;
+                remaining = RemainingTime;
                 Text = string.Empty;
             }
         }
@@ -95,7 +98,7 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.Externals
                 try
                 {
                     Rendering(RaylibShapeRenderer.ToColor(background), draw, world);
-                    Raylib.DrawText(performanceChecker.Text, 5, 5, 18, Color.Black);
+                    Raylib.DrawText(performanceChecker.Text, 5, 5, 12, Color.Black);
                 }
                 finally
                 {
@@ -106,6 +109,10 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.Externals
             finally
             {
                 var snapshot = CollectPerformance();
+                if (Raylib.IsKeyPressed(KeyboardKey.Backspace))
+                {
+                    performanceChecker.VisibleDetail ^= true;
+                }
                 performanceChecker.Update(world, snapshot);
             }
             return GetEnd();

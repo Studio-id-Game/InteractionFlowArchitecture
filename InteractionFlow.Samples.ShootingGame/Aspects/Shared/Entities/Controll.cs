@@ -39,7 +39,6 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Shared.Entities
                 }
                 finally
                 {
-                    move = Vector2.Zero;
                     action1 = false;
                     action2 = false;
                     menu = false;

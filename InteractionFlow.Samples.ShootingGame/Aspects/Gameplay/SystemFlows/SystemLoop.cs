@@ -24,7 +24,6 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.SystemFlows
             var systemControll = new GameSystemControll();
             using var systemContext = new FlowContext(context)
                 .With(systemControll);
-
             try
             {
                 var currentStep = steps[GameStep.MainGameplay];

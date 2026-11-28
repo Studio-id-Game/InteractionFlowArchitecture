@@ -1,22 +1,23 @@
 using InteractionFlow.Core.Entities.Contexts;
 using InteractionFlow.Core.ExternalPorts;
 using InteractionFlow.Core.Interactions;
-using InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.ExternalPorts;
 using InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Profiling.Entities;
 using InteractionFlow.Samples.ShootingGame.Aspects.Profiling.ExternalPorts;
 using InteractionFlow.Samples.ShootingGame.Aspects.Shared.Entities;
+using InteractionFlow.Samples.ShootingGame.Aspects.Shared.ExternalPorts;
 using InteractionFlow.Samples.ShootingGame.Aspects.View.Entities;
 using System;
 using System.Threading.Tasks;
 
 namespace InteractionFlow.Samples.ShootingGame.Aspects.Shared.Interactions
 {
+
     internal sealed class InitInteraction(
         IExceptionPort<Exception> exceptionPort,
         ICancellationPort cancellationPort,
-        IGameSystemReactionPort gameSystemReaction,
+        IGameInitReaction gameInitReaction,
         IPerformanceProfilerBag profilers) :
-        Interaction<FlowContext>(exceptionPort, cancellationPort, gameSystemReaction, profilers)
+        Interaction<FlowContext>(exceptionPort, cancellationPort, gameInitReaction, profilers)
     {
         protected override ValueTask<ReactionEnd> ExecuteCoreAsync(FlowContext context)
         {
@@ -32,7 +33,7 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Shared.Interactions
                 .With(new WorldData() { DeltaSeconds = 1f / 60f, Size = new(200, 200), Pivot = new(0.5f, 0.1f) })
                 .With(new DrawSystem());
 
-            return ValueTask.FromResult(gameSystemReaction.Init());
+            return ValueTask.FromResult(gameInitReaction.Complete());
         }
     }
 }

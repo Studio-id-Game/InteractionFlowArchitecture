@@ -12,6 +12,7 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Shared.Builders
         public void Configure(IScopeServices builder)
         {
             builder
+                .UseFunction<IGameInitReaction, GameInitReaction>()
                 .UseFunction<IGameObjectStorage, GameObjectStorage>()
                 .UseInteraction<InitInteraction>()
                 .UseSystemFlow<InitSystemFlow>();

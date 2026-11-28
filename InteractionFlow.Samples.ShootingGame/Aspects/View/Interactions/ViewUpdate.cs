@@ -25,8 +25,8 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.Interactions
             var result = context.AsResult()
                 .Then(context =>
                 {
-                    var controll = context.GetRequired<Controll>();
-                    return playerControll.UpdateControll(controll).WithValue(context);
+                    var viewUpdateInfo = context.GetRequired<ViewUpdateInfo>();
+                    return playerControll.UpdateControll(viewUpdateInfo).WithValue(context);
                 })
                 .Then(context =>
                 {

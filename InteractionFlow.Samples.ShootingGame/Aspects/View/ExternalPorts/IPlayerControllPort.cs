@@ -6,6 +6,6 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.ExternalPorts
 {
     internal interface IPlayerControllPort : IOperationPort
     {
-        Result UpdateControll(Controll controll);
+        Result UpdateControll(ViewUpdateInfo viewUpdateInfo);
     }
 }

@@ -10,20 +10,23 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.SystemFlows
     {
         protected override async Task<InteractionEnd> ExecuteCoreAsync(IFlowContext context)
         {
-            Controll? controll = null;
             InteractionEnd? end = null;
+
+            var world = context.GetRequired<WorldData>();
+            var controll = context.GetRequired<Controll>();
+            var controllView = context.GetRequired<ControllView>();
+            var updateInfo = new ViewUpdateInfo(world, controllView, controll);
+            using var viewContext = new FlowContext(context)
+                .With(updateInfo);
 
             try
             {
-                controll = context.GetRequired<Controll>();
-                var controllView = context.GetRequired<ControllView>();
-
-                end = await RunAsync(context, controllView);
+                end = await RunAsync(viewContext, updateInfo);
             }
             finally
             {
                 controll?.Write(default, false, false, false, true);
-                var closeEnd = await close.ExecuteAsync(context);
+                var closeEnd = await close.ExecuteAsync(viewContext);
                 if (end is null || !end.HasException)
                 {
                     end = closeEnd;
@@ -33,7 +36,7 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.SystemFlows
             return end;
         }
 
-        private async Task<InteractionEnd> RunAsync(IFlowContext context, ControllView controllView)
+        private async Task<InteractionEnd> RunAsync(IFlowContext context, ViewUpdateInfo updateInfo)
         {
             var end = await open.ExecuteAsync(context);
 
@@ -44,9 +47,9 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.SystemFlows
 
             while (true)
             {
+                updateInfo.UpdateInput();
                 end = await update.ExecuteAsync(context);
-                var controllData = controllView.Read();
-                if (controllData.Close || end.HasException)
+                if (updateInfo.Input.Close || end.HasException)
                 {
                     return end;
                 }

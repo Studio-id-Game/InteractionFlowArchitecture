@@ -39,6 +39,7 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Shared.Entities
                 }
                 finally
                 {
+                    move = default;
                     action1 = false;
                     action2 = false;
                     menu = false;

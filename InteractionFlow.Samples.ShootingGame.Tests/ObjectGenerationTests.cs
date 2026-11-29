@@ -1,6 +1,7 @@
 using InteractionFlow.Core.Entities.Contexts;
 using InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Entities;
 using InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Builders;
+using InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.ExternalPorts;
 using InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Externals;
 using InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Interactions;
 using InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.SystemFlows;
@@ -68,11 +69,14 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
             Assert.Equal(ControllData.None, info.Input);
         }
 
-        [Fact]
-        public void NewObjectsAreRegisteredAfterCollisionsAndUpdatedNextFrame()
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        // 生成要求の登録順序と次フレームからの参加は、両方の衝突判定方式で共通の契約。
+        public void NewObjectsAreRegisteredAfterCollisionsAndUpdatedNextFrame(bool useGrid)
         {
             using var storage = new GameObjectStorage();
-            var system = new GameplayReaction(storage, new PerformanceProfilerBagNull());
+            var system = CreateReaction(storage, useGrid);
             var info = new GameObjectUpdateInfo(world, new Controll());
             var events = new List<string>();
             Probe? child = null;
@@ -98,6 +102,7 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
 
             RunFrame(system, info);
             Assert.NotNull(child);
+            Assert.Equal(3, storage.GetCountSafe());
             Assert.Equal(GameObjectLifeTime.Awaik, child.State);
             Assert.Contains("collision", events);
             Assert.True(events.IndexOf("collision") < events.IndexOf("create-child"));
@@ -108,6 +113,7 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
             Assert.Equal(GameObjectLifeTime.Living, child.State);
             Assert.Contains("update-child", events);
             Assert.Contains("collide-child", events);
+            Assert.Equal(3, storage.GetCountSafe());
         }
 
         [Fact]
@@ -189,11 +195,14 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
             Assert.Contains(objects, obj => !ReferenceEquals(obj, parent) && obj.State == GameObjectLifeTime.Awaik);
         }
 
-        [Fact]
-        public void FailedUpdatesDiscardPendingRequests()
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        // 失敗したフレームの追加要求を、次の正常な更新へ持ち越さないことを両方式で確認する。
+        public void FailedUpdatesDiscardPendingRequests(bool useGrid)
         {
             using var storage = new GameObjectStorage();
-            var system = new GameplayReaction(storage, new PerformanceProfilerBagNull());
+            var system = CreateReaction(storage, useGrid);
             var info = new GameObjectUpdateInfo(world, new Controll());
             var created = false;
             var parent = Register(storage, new ProbeIdFactory((_, additions) =>
@@ -209,9 +218,11 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
             var end = system.Update(info, new GameObjectCollisionInfo(world));
             Assert.True(end.HasException);
             Assert.False(created);
+            Assert.Equal(1, storage.GetCountSafe());
             parent.Updating = (_, additions) => Assert.Empty(additions);
             RunFrame(system, info);
             Assert.False(created);
+            Assert.Equal(1, storage.GetCountSafe());
         }
 
         [Fact]
@@ -266,11 +277,16 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
             Assert.False(end.HasException, end.Exception?.ToString());
         }
 
-        [Fact]
-        public async Task ProfilesResolveGameLoopWithoutPlayerReaction()
+        [Theory]
+        [InlineData(false, true)]
+        [InlineData(true, false)]
+        // 通常版とグリッド版のProfile構築テストを集約し、従来のNull／実バッグの条件も維持する。
+        public async Task ProfilesResolveGameLoopAndCreateInitialObjects(bool useGrid, bool useNullProfiler)
         {
             var builder = new ScopeBuilder();
-            builder.Apply(new GameplayProfile()).Apply(new SharedProfile()).Apply(new ProfilingProfile(useNullProfiler: true))
+            if (useGrid) builder.Apply(new GridGameplayProfile());
+            else builder.Apply(new GameplayProfile());
+            builder.Apply(new SharedProfile()).Apply(new ProfilingProfile(useNullProfiler))
                 .UseFunction<IExceptionPort<Exception>, ConsoleExceptionHandling>()
                 .UseFunction<ICancellationPort, ConsoleCancellationHandling>();
             using var scope = builder.BuildScope();
@@ -282,9 +298,10 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
             var storage = scope.GetRequiredService<IGameObjectStorage>();
             // 共通Initでは配置せず、MainGameplay内のGameInitが初期オブジェクトを構成する。
             Assert.Equal(0, storage.GetCountSafe());
+            // 開始前のExit保持は専用テストで確認し、ここでは構築したループを開始してから終了させる。
+            var run = game.ExecuteAsync(context);
             context.GetRequired<Controll>().Write(default, false, false, false, true);
-
-            var end = await game.ExecuteAsync(context).WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
+            var end = await run.WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
             Assert.False(end.HasException, end.Exception?.ToString());
             var objects = new List<GameObject>();
             storage.GetObjectsSafe(objects);
@@ -293,7 +310,13 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
             Assert.Single(objects, obj => obj is Enemy);
         }
 
-        private static void RunFrame(GameplayReaction system, GameObjectUpdateInfo info)
+        private static ISystemReactionPort CreateReaction(GameObjectStorage storage, bool useGrid)
+        {
+            var bag = new PerformanceProfilerBagNull();
+            return useGrid ? new GameplayCollisionGridReaction(storage, bag) : new GameplayReaction(storage, bag);
+        }
+
+        private static void RunFrame(ISystemReactionPort system, GameObjectUpdateInfo info)
         {
             info.UpdateControll();
             var end = system.Update(info, new GameObjectCollisionInfo(info.World));

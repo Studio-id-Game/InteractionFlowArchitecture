@@ -1,27 +1,17 @@
-using InteractionFlow.Core.Entities.Contexts;
-using InteractionFlow.Core.ExternalPorts;
-using InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Builders;
 using InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.ExternalPorts;
 using InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Externals;
-using InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.SystemFlows;
-using InteractionFlow.Samples.ShootingGame.Aspects.Shared.Builders;
 using InteractionFlow.Samples.ShootingGame.Aspects.Shared.Entities;
 using InteractionFlow.Samples.ShootingGame.Aspects.Shared.Externals;
-using InteractionFlow.Samples.ShootingGame.Aspects.Shared.SystemFlows;
-using InteractionFlow.Standard.Builders;
-using InteractionFlow.Samples.ShootingGame.Aspects.Profiling.Builders;
-using InteractionFlow.Samples.ShootingGame.Aspects.View.Externals;
-using InteractionFlow.Standard.ConsoleSystem.Externals;
 using System;
 using System.Collections.Generic;
 using System.Numerics;
-using System.Threading.Tasks;
 using Xunit;
 
 namespace InteractionFlow.Samples.ShootingGame.Tests
 {
     public sealed class GridGameSystemReactionTests
     {
+        // Profile構築と生成要求はObjectGenerationTests、計測はPerformanceDataTestsに集約する。
         private static readonly WorldData world = new(new(200, 200), new(0.5f, 0.5f), 0.1f);
 
         [Fact]
@@ -61,78 +51,6 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
             Assert.Equal(Run(false, positions, radii), Run(true, positions, radii));
         }
 
-        [Fact]
-        public async Task GridProfileResolvesThroughExistingGameLoop()
-        {
-            var builder = new ScopeBuilder();
-            builder.Apply(new GridGameplayProfile()).Apply(new SharedProfile()).Apply(new ProfilingProfile())
-                .UseFunction<IExceptionPort<Exception>, ConsoleExceptionHandling>()
-                .UseFunction<ICancellationPort, ConsoleCancellationHandling>();
-            using var scope = builder.BuildScope();
-            using var init = scope.BuildSystemFlow<InitSystemFlow, FlowContext>();
-            using var game = scope.BuildSystemFlow<MainGameplay, IFlowContext>();
-            using var context = new FlowContext();
-            var initialized = await init.ExecuteAsync(context);
-            Assert.False(initialized.HasException, initialized.Exception?.ToString());
-            var gameTask = game.ExecuteAsync(context);
-            context.GetRequired<Controll>().Write(default, false, false, false, true);
-            var end = await gameTask.WaitAsync(TimeSpan.FromSeconds(3), TestContext.Current.CancellationToken);
-            Assert.False(end.HasException, end.Exception?.ToString());
-
-        }
-
-        [Theory]
-        [InlineData(false)]
-        [InlineData(true)]
-        public void PreservesDeferredSpawnsAndDiscardsRequestsOnFailure(bool fail)
-        {
-            using var storage = new GameObjectStorage();
-            var events = new List<(int, int)>();
-            Probe? child = null;
-            var childId = GameObjectId.New<Probe>(id => child = new Probe(id, 2, 5, events));
-            var parentId = GameObjectId.New<Probe>(id => new Probe(id, 1, 5, events)
-            {
-                Updating = additions =>
-                {
-                    additions.Add(childId);
-                    if (fail)
-                        throw new InvalidOperationException("Expected update failure.");
-                }
-            });
-            var parent = (Probe)storage.GetOrCreateSafe(parentId).Value!;
-            var bag = new TestProfilerBag();
-            bag.EnableGame();
-            var reader = new RayLibWindow(storage, bag);
-            var system = new GameplayCollisionGridReaction(storage, bag);
-            var info = new GameObjectUpdateInfo(world, new Controll());
-
-
-            var end = system.Update(info, new GameObjectCollisionInfo(world));
-
-            Assert.Equal(fail, end.HasException);
-            Assert.Empty(events);
-            Assert.Equal(fail ? 1 : 2, storage.GetCountSafe());
-            if (fail)
-            {
-                Assert.Null(child);
-                var failed = reader.CollectPerformance().Game;
-                Assert.Equal(TimeSpan.Zero, failed.Collision.TotalTime);
-                Assert.Equal(TimeSpan.Zero, failed.Registration.TotalTime);
-            }
-            else
-            {
-                Assert.NotNull(child);
-                Assert.Equal(GameObjectLifeTime.Awaik, child.State);
-            }
-
-            parent.Updating = null;
-            end = system.Update(info, new GameObjectCollisionInfo(world));
-            Assert.False(end.HasException, end.Exception?.ToString());
-            Assert.Equal(fail ? 1 : 2, storage.GetCountSafe());
-            if (!fail)
-                Assert.Equal([(1, 2), (2, 1)], events);
-        }
-
         private static List<(int, int)> Run(bool grid, Vector2[] positions, float[] radii)
         {
             using var storage = new GameObjectStorage();
@@ -146,9 +64,7 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
                 });
                 storage.GetOrCreateSafe(id).ThrowIfError();
             }
-            var bag = new TestProfilerBag();
-            bag.EnableGame();
-            var reader = new RayLibWindow(storage, bag);
+            var bag = new PerformanceProfilerBagNull();
             ISystemReactionPort system = grid ? new GameplayCollisionGridReaction(storage, bag) : new GameplayReaction(storage, bag);
             var info = new GameObjectUpdateInfo(world, new Controll());
 
@@ -156,7 +72,6 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
             {
                 var end = system.Update(info, new GameObjectCollisionInfo(world));
                 Assert.False(end.HasException, end.Exception?.ToString());
-                Assert.True(reader.CollectPerformance().Game.Collision.TotalTime > TimeSpan.Zero);
                 if (frame == 1)
                     system.ForceResetMemoryState();
             }
@@ -166,13 +81,11 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
         private sealed class Probe(GameObjectId id, int index, float radius, List<(int, int)> events) : GameObject(id)
         {
             public int Index => index;
-            public Action<List<GameObjectId>>? Updating { get; set; }
             public override float HitRadius => radius;
             protected override bool ShouldRemove => index % 7 == 0;
             protected override void OnUpdate(GameObjectUpdateInfo info, List<GameObjectId> additions)
             {
                 Position += new Vector2(index % 2 == 0 ? 0.1f : -0.1f, 0);
-                Updating?.Invoke(additions);
             }
             protected override void OnCollision(GameObjectCollisionInfo info, GameObject other)
                 => events.Add((index, ((Probe)other).Index));

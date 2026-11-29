@@ -2,6 +2,7 @@ using InteractionFlow.Core.Entities.Contexts;
 using InteractionFlow.Samples.ShootingGame.Aspects.View.Externals;
 using InteractionFlow.Core.Externals;
 using InteractionFlow.Core.ResultAPI.Entities;
+using InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.ExternalPorts;
 using InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Externals;
 using InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Interactions;
 using InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.SystemFlows;
@@ -56,9 +57,11 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
             Assert.Equal(4, snapshot.Objects.Max);
         }
 
-        [Fact]
-        // 更新中の例外を伝え、失敗までに実行した段階だけが計測されることを確認する。
-        public async Task FailedUpdateRecordsExecutedStagesOnly()
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        // 両方式の失敗時計測を集約し、例外発生までに実行した段階だけが記録されることを確認する。
+        public async Task FailedUpdateRecordsExecutedStagesOnly(bool useGrid)
         {
             using var storage = new GameObjectStorage();
             storage.GetOrCreateSafe(GameObjectId.New<FrameProbe>(id => new FrameProbe(id,
@@ -67,7 +70,7 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
             bag.EnableGame();
             var view = new ControllView();
             using var context = new FlowContext().With(world).With(new Controll()).With(view);
-            var end = await CreateGameLoop(storage, bag).ExecuteAsync(context).WaitAsync(TimeSpan.FromSeconds(3), TestContext.Current.CancellationToken);
+            var end = await CreateGameLoop(storage, bag, useGrid).ExecuteAsync(context).WaitAsync(TimeSpan.FromSeconds(3), TestContext.Current.CancellationToken);
             Assert.True(end.HasException);
             Assert.Equal("Expected update failure.", Assert.IsType<InvalidOperationException>(end.Exception).Message);
             var snapshot = new RayLibWindow(storage, bag).CollectPerformance().Game;
@@ -79,8 +82,11 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
             Assert.Equal(0, snapshot.Registration.SampleCount);
         }
 
-        [Fact]
-        public void ReactionMeasuresEachStageWithoutConsumingSnapshots()
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        // 各段階の時間計測はここに集約し、衝突判定の結果比較は時間計測に依存させない。
+        public void ReactionMeasuresEachStageWithoutConsumingSnapshots(bool useGrid)
         {
             using var storage = new GameObjectStorage();
             var bag = new TestProfilerBag();
@@ -89,7 +95,8 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
             storage.GetOrCreateSafe(GameObjectId.New<FrameProbe>(id => new FrameProbe(id,
                 additions => { Thread.Sleep(30); additions.Add(child); }, () => Thread.Sleep(30)))).ThrowIfError();
             storage.GetOrCreateSafe(GameObjectId.New<FrameProbe>(id => new FrameProbe(id, null))).ThrowIfError();
-            var end = new GameplayReaction(storage, bag).Update(new GameObjectUpdateInfo(world, new Controll()), new GameObjectCollisionInfo(world));
+            IGameplayReactionPort system = useGrid ? new GameplayCollisionGridReaction(storage, bag) : new GameplayReaction(storage, bag);
+            var end = system.Update(new GameObjectUpdateInfo(world, new Controll()), new GameObjectCollisionInfo(world));
             Assert.False(end.HasException, end.Exception?.ToString());
             var result = new RayLibWindow(storage, bag).CollectPerformance().Game;
             Assert.True(result.ObjectUpdate.AverageTime >= TimeSpan.FromMilliseconds(10));
@@ -124,9 +131,9 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
             Assert.True(input.Read().Exit);
         }
 
-        private static MainGameplay CreateGameLoop(GameObjectStorage storage, IPerformanceProfilerBag bag)
+        private static MainGameplay CreateGameLoop(GameObjectStorage storage, IPerformanceProfilerBag bag, bool useGrid = false)
         {
-            var system = new GameplayReaction(storage, bag);
+            IGameplayReactionPort system = useGrid ? new GameplayCollisionGridReaction(storage, bag) : new GameplayReaction(storage, bag);
             var exceptions = new ConsoleExceptionHandling();
             var cancellation = new ConsoleCancellationHandling();
             return new MainGameplay(new GameInit(exceptions, cancellation, system),

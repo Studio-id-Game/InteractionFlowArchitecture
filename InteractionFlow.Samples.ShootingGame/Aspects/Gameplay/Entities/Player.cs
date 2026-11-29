@@ -7,7 +7,7 @@ using System.Numerics;
 
 namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Entities
 {
-    public class Player(GameObjectId objectId) : CharacterObject(objectId, 10)
+    public class Player(GameObjectId objectId, GameSystemControll? systemControll = null, bool restartOnRemove = false) : CharacterObject(objectId, 10)
     {
         private static readonly Vector2[] bulletPositions = [new(5f, 2f), new(-5f, 2f)];
         private float bulletTime = 0.0f;
@@ -21,10 +21,10 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Entities
         {
             base.OnUpdate(info, additions);
             var world = info.World;
-            Position += info.Controll.Move * Speed * world.DeltaSeconds;
+            Position += info.Input.Move * Speed * world.DeltaSeconds;
             Position = world.GetInsideWorldPosition(Position, new Vector2(HitRadius, HitRadius));
 
-            if (info.Controll.Action1)
+            if (info.Input.Action1)
             {
                 CreateBulletIDs(additions);
             }
@@ -33,13 +33,19 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Entities
                 bulletHeat = Math.Max(0f, bulletHeat - 4 * world.DeltaSeconds);
             }
 
-
-            if (info.Controll.Action2)
+            if (info.Input.Action2)
             {
                 CreateStressTest(additions);
             }
         }
 
+        protected override void OnRemove(GameObjectUpdateInfo info, List<GameObjectId> additions)
+        {
+            if (restartOnRemove)
+            {
+                systemControll?.SetNextScene(GameSystemControll.GameScene.StartMenu);
+            }
+        }
 
         private void CreateBulletIDs(List<GameObjectId> additions)
         {

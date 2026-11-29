@@ -71,9 +71,9 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Shared.Entities
             }
         }
 
-        public virtual bool ShouldDestroy => false;
+        protected virtual bool ShouldDestroy => false;
 
-        public virtual bool ShouldRemove => false;
+        protected virtual bool ShouldRemove => false;
 
         protected virtual void OnCreate(GameObjectUpdateInfo info, List<GameObjectId> additions)
         {
@@ -169,31 +169,45 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Shared.Entities
             switch (State)
             {
                 case GameObjectLifeTime.Awaik:
+
                     OnCreate(info, additions);
                     State = GameObjectLifeTime.Living;
                     OnUpdate(info, additions);
                     break;
+
                 case GameObjectLifeTime.Living:
+
                     OnUpdate(info, additions);
-                    LivingTimer.Update(deltaSeconds);
-                    if (LivingTimer.IsEnd || ShouldDestroy)
+
+                    if (ShouldRemove || (LivingTimer.IsEnd && DestroyingTimer.IsEnd))
+                    {
+                        State = GameObjectLifeTime.Remove;
+                        OnRemove(info, additions);
+                        State = GameObjectLifeTime.Removed;
+                    }
+                    else if (ShouldDestroy || LivingTimer.IsEnd)
                     {
                         State = GameObjectLifeTime.Destroy;
                     }
-                    else if (ShouldRemove)
-                    {
-                        State = GameObjectLifeTime.Remove;
-                    }
+
+                    LivingTimer.Update(deltaSeconds);
                     break;
+
                 case GameObjectLifeTime.Destroy:
                     OnDestroy(info, additions);
-                    DestroyingTimer.Update(deltaSeconds);
-                    if (DestroyingTimer.IsEnd || ShouldRemove)
+
+                    if (ShouldRemove || DestroyingTimer.IsEnd)
                     {
                         State = GameObjectLifeTime.Remove;
+                        OnRemove(info, additions);
+                        State = GameObjectLifeTime.Removed;
                     }
+
+                    DestroyingTimer.Update(deltaSeconds);
                     break;
+
                 case GameObjectLifeTime.Remove:
+
                     OnRemove(info, additions);
                     State = GameObjectLifeTime.Removed;
                     break;

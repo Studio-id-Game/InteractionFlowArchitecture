@@ -4,7 +4,7 @@ using System.Collections.Generic;
 
 namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Entities
 {
-    public abstract class CharacterObject(GameObjectId objectId, int life) : GameObject(objectId)
+    public abstract class CharacterObject(GameObjectId objectId, int life) : SceneObejct(objectId)
     {
         public int MaxLife { get; protected set; } = life;
 
@@ -14,7 +14,7 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Entities
 
         public ObjectTimer DamagingTimer { get; } = new() { MaxTime = 0.01f };
 
-        public override bool ShouldDestroy => Life == 0;
+        protected override bool ShouldDestroy => Life == 0;
 
         protected override void OnUpdate(GameObjectUpdateInfo info, List<GameObjectId> additions)
         {

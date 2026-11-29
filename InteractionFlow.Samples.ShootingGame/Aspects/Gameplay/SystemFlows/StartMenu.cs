@@ -21,7 +21,7 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.SystemFlows
                 .With(collisionInfo)
                 .With(updateInfo);
 
-            systemControll?.SetNextStep(GameSystemControll.GameStep.None);
+            systemControll?.SetNextScene(GameSystemControll.GameScene.None);
             var end = await init.ExecuteAsync(startMenuContext);
 
             if (end.HasException)
@@ -33,15 +33,19 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.SystemFlows
             {
                 updateInfo.UpdateControll();
 
-                if (systemControll is { NextStep: not GameSystemControll.GameStep.None })
+                if (systemControll is { NextScene: not GameSystemControll.GameScene.None })
                 {
-                    return await exit.ExecuteAsync(startMenuContext);
+                    end = await exit.ExecuteAsync(startMenuContext);
+                    if (end.HasException) return end;
+                    return await update.ExecuteAsync(startMenuContext);
                 }
 
                 if (updateInfo.Input.Exit)
                 {
-                    systemControll?.SetNextStep(GameSystemControll.GameStep.ExitGame);
-                    return await exit.ExecuteAsync(startMenuContext);
+                    systemControll?.SetNextScene(GameSystemControll.GameScene.ExitGame);
+                    end = await exit.ExecuteAsync(startMenuContext);
+                    if (end.HasException) return end;
+                    return await update.ExecuteAsync(startMenuContext);
                 }
 
                 end = await update.ExecuteAsync(startMenuContext);

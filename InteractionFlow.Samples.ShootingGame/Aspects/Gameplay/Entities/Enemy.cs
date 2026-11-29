@@ -15,7 +15,7 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Entities
 
         public float Speed { get; init; } = 50;
 
-        public override bool ShouldRemove => Position.Y < -50;
+        protected override bool ShouldRemove => base.ShouldRemove || Position.Y < -50;
 
         public Enemy(GameObjectId objectId) : base(objectId, 20)
         {
@@ -43,7 +43,7 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Entities
 
         protected override void OnRemove(GameObjectUpdateInfo info, List<GameObjectId> additions)
         {
-            if (!createdNew)
+            if (!createdNew && !base.ShouldRemove)
             {
                 additions.Add(GameObjectId.New(id => new Enemy(id)));
                 createdNew = true;

@@ -26,7 +26,8 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
         private static readonly WorldData world = new(new(200, 200), new(0.5f, 0.5f), 0.03f);
 
         [Fact]
-        // 実際のGameplayループで記録した待機時間と個体数を、Window経由で消費できることを確認する。
+        // 実際のGameplayループで記録した待機時間と個体数を、Window経由で取得できることを確認する。
+        // 取得時の消費とスナップショットの独立性はPerformanceSnapshotTestsで検証する。
         public async Task GameLoopRecordsWaitAndObjectCountThroughWindowConsumer()
         {
             using var storage = new GameObjectStorage();
@@ -53,9 +54,6 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
             Assert.True(snapshot.Frame.TotalTime >= snapshot.Wait.TotalTime);
             // 手動配置した親と子に、GameInitが配置するPlayerとEnemyを加えた個体数。
             Assert.Equal(4, snapshot.Objects.Max);
-            // 再取得では空になり、取得済みのスナップショットには計測結果が残る。
-            Assert.Equal(0, reader.CollectPerformance().Game.Frame.SampleCount);
-            Assert.Equal(2, snapshot.Frame.SampleCount);
         }
 
         [Fact]

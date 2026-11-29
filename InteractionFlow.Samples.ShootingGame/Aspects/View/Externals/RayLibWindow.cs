@@ -47,7 +47,10 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.Externals
                     $"\tRegistration: {game.Registration.AverageTime.TotalSeconds / world.DeltaSeconds:0.00}\n" +
                     $"\tCollision: {game.Collision.AverageTime.TotalSeconds / world.DeltaSeconds:0.00}\n" +
                     $"\tWait: {game.Wait.AverageTime.TotalSeconds / world.DeltaSeconds:0.00}\n"
-                    : $"{game.Objects.Max:0000} Objects\n{1.0 / game.Frame.AverageTime.TotalSeconds:0} TPS\n{1.0 / view.Frame.AverageTime.TotalSeconds:0} FPS";
+                    :
+                    $"Objects: {game.Objects.Max:0000}\n" +
+                    $"TPS: {1.0 / game.Frame.AverageTime.TotalSeconds:0}\n" +
+                    $"FPS: {1.0 / view.Frame.AverageTime.TotalSeconds:0}";
                 accumulated = default;
                 remaining = RemainingTime;
             }
@@ -98,7 +101,7 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.Externals
                 try
                 {
                     Rendering(RaylibShapeRenderer.ToColor(background), draw, world);
-                    Raylib.DrawText(performanceChecker.Text, 5, 5, 12, Color.Black);
+                    Raylib.DrawText(performanceChecker.Text, 5, 5, 12, Color.LightGray);
                 }
                 finally
                 {

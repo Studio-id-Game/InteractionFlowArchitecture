@@ -18,7 +18,7 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.Interactions
         IWindowPort window) :
         Interaction(exceptionPort, cancellationPort, playerControll, window)
     {
-        static readonly DrawColor background = new(System.Drawing.Color.LightGray);
+        static readonly DrawColor background = new(System.Drawing.Color.FromArgb(255, 32, 32, 32));
 
         protected override ValueTask<ReactionEnd> ExecuteCoreAsync(IFlowContext context)
         {

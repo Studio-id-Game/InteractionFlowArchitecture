@@ -99,6 +99,7 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.Externals
 
             return false;
         }
+
         private static Vector2 ClampMagnitude(Vector2 v, float maxLength)
         {
             float sqrLength = v.LengthSquared();

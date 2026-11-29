@@ -33,10 +33,14 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Entities
                 bulletHeat = Math.Max(0f, bulletHeat - 4 * world.DeltaSeconds);
             }
 
+            /*
             if (info.Input.Action2)
             {
                 CreateStressTest(additions);
             }
+            */
+
+            info.Output?.Write(playerPosition: Position);
         }
 
         protected override void OnRemove(GameObjectUpdateInfo info, List<GameObjectId> additions)

@@ -26,12 +26,8 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Shared.Entities
         {
             lock (gate)
             {
-                if (this.move.LengthSquared() * 0.99 <= move.LengthSquared())
-                {
-                    this.move = move;
-                }
-
-                this.action1 |= action1;
+                this.move = move;
+                this.action1 = action1;
                 this.action2 |= action2;
                 this.menu |= menu;
                 this.exit |= exit;
@@ -48,8 +44,7 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Shared.Entities
                 }
                 finally
                 {
-                    move = default;
-                    action1 = false;
+                    //action1 = false;
                     action2 = false;
                     menu = false;
                     exit = false;

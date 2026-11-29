@@ -8,7 +8,6 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Entities
 {
     public class PlayerBullet : CharacterObject
     {
-        private bool shouldDestroy;
         private bool hitEnemy;
         float drawScale = 1f;
 
@@ -27,8 +26,6 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Entities
 
         public float Power { get; }
 
-        public override bool ShouldDestroy => shouldDestroy;
-
         protected override void OnUpdate(GameObjectUpdateInfo state, List<GameObjectId> additions)
         {
             base.OnUpdate(state, additions);
@@ -39,7 +36,7 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Entities
 
             if (!view.IsInsideWorld(Position, new Vector2(HitRadius, HitRadius)))
             {
-                shouldDestroy = true;
+                RemoveSelfFromScene();
             }
 
         }
@@ -85,8 +82,8 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Entities
                 case Enemy e:
                     if (SendDamage((int)Math.Round(Power), e))
                     {
-                        shouldDestroy = true;
                         hitEnemy = true;
+                        GetDamage(1);
                     }
                     break;
             }

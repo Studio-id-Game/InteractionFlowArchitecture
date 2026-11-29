@@ -10,12 +10,13 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.Externals
 {
     internal sealed class RayLibPlayerControll() : Operation(), IPlayerControllPort
     {
-        int exitCount;
+        int escapeTime = 0;
         bool mouseEnabled;
 
         public override void ForceResetMemoryState()
         {
-            exitCount = default;
+            escapeTime = 0;
+            mouseEnabled = default;
         }
 
         public Result UpdateControll(ViewUpdateInfo viewUpdateInfo)
@@ -45,7 +46,7 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.Externals
                     if (MathF.Abs(dx) > DeadZone) direction.X -= dx - MathF.Sign(dx) * DeadZone;
                     if (MathF.Abs(dy) > DeadZone) direction.Y += dy - MathF.Sign(dy) * DeadZone;
 
-                    direction *= 0.25f;
+                    direction *= 0.1f;
                 }
             }
             else
@@ -63,19 +64,16 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.Externals
             direction = ClampMagnitude(direction, 1.0f);
 
             if (Raylib.IsKeyDown(KeyboardKey.Escape))
-                exitCount++;
-            else
-                exitCount = 0;
-
-            bool exit = exitCount >= 30;
-            if (exit) exitCount = -30;
+                escapeTime++;
+            if (Raylib.IsKeyReleased(KeyboardKey.Escape))
+                escapeTime = 0;
 
             viewUpdateInfo.Output?.Write(
                 move: direction,
                 action1: Raylib.IsKeyDown(KeyboardKey.Space) || Raylib.IsMouseButtonDown(MouseButton.Left),
                 action2: Raylib.IsKeyDown(KeyboardKey.Enter) || Raylib.IsMouseButtonDown(MouseButton.Right),
-                menu: Raylib.IsKeyDown(KeyboardKey.Escape),
-                exit: exit || Raylib.WindowShouldClose()
+                menu: escapeTime == 1,
+                exit: escapeTime == 30 || Raylib.WindowShouldClose()
             );
 
             return Result.Success;

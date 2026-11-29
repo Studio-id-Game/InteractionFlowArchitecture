@@ -29,11 +29,15 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
             var path = Environment.GetEnvironmentVariable("SHOOTING_FROZEN_RENDERING_OUTPUT")!;
             var frameCount = int.Parse(Environment.GetEnvironmentVariable("SHOOTING_FROZEN_RENDERING_FRAMES") ?? "300");
             var modes = (Environment.GetEnvironmentVariable("SHOOTING_RENDER_MODES") ?? "Off,Frame,SampledCalls").Split(',');
+            const int enemyCount = 2000;
+            // Playerの円1命令と、各Enemyの円・名前の2命令を固定してモード間で比較する。
+            const int shapeCommands = enemyCount + 1;
+            const int totalCommands = shapeCommands + enemyCount;
             var world = new WorldData(new(200, 200), new(0.5f, 0.1f), 1f / 60);
             using var storage = new GameObjectStorage();
             storage.GetOrCreateSafe(GameObjectId.New<Player>(id => new Player(id))).ThrowIfError();
             var random = new Random(20261124);
-            for (int i = 0; i < 2000; i++)
+            for (int i = 0; i < enemyCount; i++)
             {
                 var position = new Vector2((random.NextSingle() - 0.5f) * 50, 100 + (random.NextSingle() - 0.5f) * 50);
                 storage.GetOrCreateSafe(GameObjectId.New<Enemy>(id => new Enemy(id) { Position = position, Speed = 0.1f })).ThrowIfError();
@@ -73,15 +77,17 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
                         if (window.ProfileMode == RenderingProfileMode.Off) Assert.Equal(default, r);
                         else
                         {
-                            Assert.Equal(2001, r.Commands.Total);
-                            Assert.Equal(2001, r.FillCalls.Total);
-                            Assert.Equal(2001 * 32, r.LineCalls.Total);
+                            Assert.Equal(totalCommands, r.Commands.Total);
+                            Assert.Equal(totalCommands, r.FillCalls.Total);
+                            Assert.Equal(shapeCommands * 32, r.LineCalls.Total);
                         }
                         if (window.ProfileMode == RenderingProfileMode.SampledCalls)
                         {
                             Assert.Equal(r.Lookup.SampleCount, r.Geometry.SampleCount);
                             Assert.Equal(r.Lookup.SampleCount, r.Fill.SampleCount);
-                            Assert.Equal(r.Lookup.SampleCount * 32, r.Line.SampleCount);
+                            // 詳細計測の対象には文字も含まれるが、輪郭線32本を描くのは円だけ。
+                            Assert.InRange(r.Line.SampleCount, 0, r.Lookup.SampleCount * 32);
+                            Assert.Equal(0, r.Line.SampleCount % 32);
                         }
                         elapsed += durations[frame];
                         drawing += r.Drawing.TotalTime.TotalMilliseconds;

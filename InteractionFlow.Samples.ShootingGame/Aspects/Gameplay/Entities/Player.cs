@@ -21,10 +21,11 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Entities
         {
             base.OnUpdate(info, additions);
             var world = info.World;
-            Position += info.Input.Move * Speed * world.DeltaSeconds;
+            var input = info.Input;
+            Position += input.Move * Speed * world.DeltaSeconds;
             Position = world.GetInsideWorldPosition(Position, new Vector2(HitRadius, HitRadius));
 
-            if (info.Input.Action1)
+            if (input.Action1)
             {
                 CreateBulletIDs(additions);
             }
@@ -34,7 +35,7 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Entities
             }
 
             /*
-            if (info.Input.Action2)
+            if (input.Action2)
             {
                 CreateStressTest(additions);
             }

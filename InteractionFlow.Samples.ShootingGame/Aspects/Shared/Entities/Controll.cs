@@ -7,6 +7,11 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Shared.Entities
 {
     public class Controll
     {
+        public readonly record struct Snapshot(Vector2 Move, bool Action1, bool Action2, bool Menu, bool Exit)
+        {
+            public static Snapshot None => default;
+        }
+
         private readonly Lock gate = new();
         private readonly TaskCompletionSource viewReady = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
@@ -34,13 +39,13 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Shared.Entities
             }
         }
 
-        public ControllData Read()
+        public Snapshot Read()
         {
             lock (gate)
             {
                 try
                 {
-                    return new ControllData(move, action1, action2, menu, exit);
+                    return new Snapshot(move, action1, action2, menu, exit);
                 }
                 finally
                 {

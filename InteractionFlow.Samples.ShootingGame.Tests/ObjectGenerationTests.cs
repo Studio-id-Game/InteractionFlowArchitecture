@@ -34,7 +34,7 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
             var input = new Controll();
             input.Write(Vector2.UnitX, true, false, false, false);
             var info = new GameObjectUpdateInfo(world, input);
-            Assert.Same(ControllData.None, info.Input);
+            Assert.Equal(Controll.Snapshot.None, info.Input);
 
             info.UpdateControll();
             var snapshot = info.Input;
@@ -47,13 +47,16 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
             snapshot = info.Input;
 
             input.Write(Vector2.UnitY, false, true, true, true);
-            Assert.Same(snapshot, info.Input);
+            Assert.Equal(snapshot, info.Input);
             info.UpdateControll();
+            // 保存した値は、入力元の書き込みや次のスナップショット更新から独立している。
+            Assert.Equal(new Controll.Snapshot(Vector2.UnitX, true, false, false, false), snapshot);
             Assert.Equal(Vector2.UnitY, info.Input.Move);
             Assert.False(info.Input.Action1);
             Assert.True(info.Input.Action2);
             Assert.True(info.Input.Menu);
             Assert.True(info.Input.Exit);
+            var singleActionSnapshot = info.Input;
 
             // 単発の操作だけを消費し、移動は次の書き込みまで保持する。
             info.UpdateControll();
@@ -62,11 +65,12 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
             Assert.False(info.Input.Action2);
             Assert.False(info.Input.Menu);
             Assert.False(info.Input.Exit);
+            Assert.Equal(new Controll.Snapshot(Vector2.UnitY, false, true, true, true), singleActionSnapshot);
 
             input.Write(default, false, false, false, false);
             Assert.Equal(Vector2.UnitY, info.Input.Move);
             info.UpdateControll();
-            Assert.Equal(ControllData.None, info.Input);
+            Assert.Equal(Controll.Snapshot.None, info.Input);
         }
 
         [Theory]

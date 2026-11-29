@@ -13,7 +13,8 @@ Enterを押し続けると、1秒間隔で100体ずつ追加します。
 ## 入力とオブジェクト生成
 
 GameLoopは同じGameObjectUpdateInfoを継続利用し、各ゲームフレームの先頭でUpdateControllを呼びます。
-GameObjectUpdateInfoは入力元のControllを内部に保持し、取得済みのControllDataをControllプロパティから提供します。
+GameObjectUpdateInfoは入力元のControllを内部に保持し、取得済みのControll.SnapshotをInputプロパティから値で提供します。
+Controll.Snapshotはreadonly record structで、保存した値は次フレームの入力更新に影響されません。
 オブジェクトが入力を参照しても再取得・消費はせず、同じフレーム内では同じ入力を使います。
 Exitは更新開始前に判定し、通常のオブジェクト終了イベントを待たずにゲームループを終了します。
 

@@ -4,7 +4,7 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Shared.Entities
     {
         public WorldData World { get; } = world;
 
-        public ControllData Input { get; private set; } = ControllData.None;
+        public Controll.Snapshot Input { get; private set; } = Controll.Snapshot.None;
 
         public ControllView? Output { get; } = output;
 

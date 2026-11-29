@@ -17,13 +17,25 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.Interactions
         protected override ValueTask<ReactionEnd> ExecuteCoreAsync(IFlowContext context)
         {
             const int ViewScale = 3;
-            var world = context.GetRequired<WorldData>();
-            var (X, Y) = (ViewScale * (int)world.Size.X, ViewScale * (int)world.Size.Y);
-            var targetFps = (int)MathF.Round(1f / world.DeltaSeconds);
-            var result = window.Open(targetFps, X, Y, "Interaction Flow - Shooting Game Sample");
-            var controll = context.GetRequired<Controll>();
-            controll.NotifyViewReady();
-            return ValueTask.FromResult(result);
+
+            ReactionEnd end;
+            Controll? controll = null;
+            try
+            {
+                var world = context.GetRequired<WorldData>();
+                controll = context.GetRequired<Controll>();
+                var (X, Y) = (ViewScale * (int)world.Size.X, ViewScale * (int)world.Size.Y);
+                var targetFps = (int)MathF.Round(1f / world.DeltaSeconds);
+                end = window.Open(targetFps, X, Y, "Interaction Flow - Shooting Game Sample");
+                controll.NotifyViewReady(end.Result);
+                return ValueTask.FromResult(end);
+
+            }
+            catch (Exception e)
+            {
+                controll?.NotifyViewReady(e);
+                throw;
+            }
         }
     }
 }

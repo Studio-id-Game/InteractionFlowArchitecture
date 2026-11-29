@@ -113,11 +113,18 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
             using var data = draw.EnterRendering(objects);
             var worldMatrix = RaylibShapeRenderer.CreateWorldToWindow(world, new(600, 600));
             var result = new List<Polygon>();
+            var textCommands = 0;
             foreach (var layer in data.LayerReaders.Span)
             {
                 for (int i = 0; i < layer.Count; i++)
                 {
                     var shape = layer.Shapes[i];
+                    // 円の塗りと輪郭線のバッチ処理を比較する診断なので、Enemyの名前は除外する。
+                    if (shape.ShapeMode == ShapeMode.Text)
+                    {
+                        textCommands++;
+                        continue;
+                    }
                     Assert.Equal(ShapeMode.Circle, shape.ShapeMode);
                     Assert.Equal(ShapeMode.Alpha, shape.BlendMode);
                     var objectMatrix = RaylibShapeRenderer.CreateObjectMatrix(data.ObjectTransforms[layer.ObjectIds[i]]) * worldMatrix;
@@ -131,6 +138,7 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
                     result.Add(new(Vector2.Transform(Vector2.Zero, matrix), vertices, data.Styles[layer.StyleIds[i]]));
                 }
             }
+            Assert.Equal(2000, textCommands);
             Assert.Equal(2001, result.Count);
             return result;
         }

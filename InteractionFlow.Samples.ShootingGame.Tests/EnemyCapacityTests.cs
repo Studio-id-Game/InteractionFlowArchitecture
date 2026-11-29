@@ -108,9 +108,12 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
             bag.SetEnabled<GameMetrics.Collision>(true);
             bag.SetEnabled<GameMetrics.Registration>(true);
             var input = new Controll();
-            var updateInfo = new GameObjectUpdateInfo(world, input);
-            using var context = new FlowContext().With(world).With(input)
-                .With(updateInfo).With(new GameObjectCollisionInfo(world)).With(new DrawSystem());
+            var viewInput = new ControllView();
+            var updateInfo = new GameObjectUpdateInfo(world, input, viewInput);
+            var viewUpdateInfo = new ViewUpdateInfo(world, viewInput, input);
+            // ViewLoopを介さない測定なので、共有コンテキストと入力更新をここで準備する。
+            using var context = new FlowContext().With(world).With(input).With(viewInput)
+                .With(updateInfo).With(viewUpdateInfo).With(new GameObjectCollisionInfo(world)).With(new DrawSystem());
             var update = new GameUpdate(exceptions, cancellation, new GameplayCollisionGridReaction(storage, bag), storage, bag);
             var window = new RayLibWindow(storage, bag) { RequestFilter = filter, ProfileMode = mode };
             var open = new ViewOpen(exceptions, cancellation, window);
@@ -150,6 +153,7 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
                 while (!gameTask.IsCompleted)
                 {
                     var started = Stopwatch.GetTimestamp();
+                    viewUpdateInfo.UpdateInput();
                     var end = await view.ExecuteAsync(context);
                     var finished = Stopwatch.GetTimestamp();
                     if (end.HasException)
@@ -189,6 +193,10 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
             var viewDurations = new List<double>();
             var hasFill = filter is RayLibWindow.DiagnosticRequestFilter.All or RayLibWindow.DiagnosticRequestFilter.FillOnly;
             var hasLine = filter is RayLibWindow.DiagnosticRequestFilter.All or RayLibWindow.DiagnosticRequestFilter.LineOnly;
+            // Playerは円1命令、Enemyは円と名前の2命令。文字には輪郭線がない。
+            var shapeCommands = count + 1;
+            var textCommands = count;
+            var totalCommands = shapeCommands + textCommands;
             foreach (var frame in viewFrames)
             {
                 if (frame.End > measurementEnd) continue;
@@ -199,18 +207,22 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
                     Assert.Equal(r.Commands.Total, r.Lookup.SampleCount);
                 if (!useNullProfiler && mode == RenderingProfileMode.SampledCalls)
                 {
-                    Assert.Equal(r.Lookup.SampleCount, r.Geometry.SampleCount);
-                    Assert.Equal(hasFill ? r.Lookup.SampleCount : 0, r.Fill.SampleCount);
-                    Assert.Equal(hasLine ? r.Lookup.SampleCount * 32 : 0, r.Line.SampleCount);
+                    // 非表示の文字は描画を省略するため、参照した命令すべてが詳細計測されるとは限らない。
+                    if (hasFill) Assert.Equal(r.Lookup.SampleCount, r.Geometry.SampleCount);
+                    else Assert.InRange(r.Geometry.SampleCount, 0, r.Lookup.SampleCount);
+                    Assert.Equal(r.Geometry.SampleCount, r.Submission.SampleCount);
+                    Assert.Equal(hasFill ? r.Geometry.SampleCount : 0, r.Fill.SampleCount);
+                    Assert.InRange(r.Line.SampleCount, 0, hasLine ? r.Geometry.SampleCount * 32 : 0);
+                    Assert.Equal(0, r.Line.SampleCount % 32);
                     Assert.True(r.Submission.TotalTime >= r.Fill.TotalTime + r.Line.TotalTime);
                 }
                 if (!useNullProfiler && mode != RenderingProfileMode.Off)
                 {
                     Assert.Equal(1, r.Frame.SampleCount);
-                    Assert.Equal(count + 1, r.Commands.Total);
-                    Assert.Equal(hasFill ? count + 1 : 0, r.FillCalls.Total);
-                    Assert.Equal(hasLine ? (count + 1) * 32 : 0, r.LineCalls.Total);
-                    Assert.Equal((count + 1) * 2, r.BlendCalls.Total);
+                    Assert.Equal(totalCommands, r.Commands.Total);
+                    Assert.Equal(hasFill ? totalCommands : 0, r.FillCalls.Total);
+                    Assert.Equal(hasLine ? shapeCommands * 32 : 0, r.LineCalls.Total);
+                    Assert.Equal((shapeCommands + (hasFill ? textCommands : 0)) * 2, r.BlendCalls.Total);
                 }
                 if (useNullProfiler || mode == RenderingProfileMode.Off) Assert.Equal(default, r);
                 rendering.WriteLine(FormattableString.Invariant(
@@ -220,6 +232,7 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
                 viewDurations.Add(elapsed);
             }
             var gameFps = sampleCount / Stopwatch.GetElapsedTime(measurementStart, measurementEnd).TotalSeconds;
+            Assert.NotEmpty(viewDurations);
             double viewElapsed = 0;
             foreach (var elapsed in viewDurations) viewElapsed += elapsed;
             var viewFps = viewDurations.Count * 1000 / viewElapsed;

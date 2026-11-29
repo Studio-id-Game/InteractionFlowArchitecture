@@ -1,10 +1,11 @@
+using System;
 using System.Numerics;
 
 namespace InteractionFlow.Samples.ShootingGame.Aspects.Shared.Entities
 {
     public readonly record struct WorldData(Vector2 Size, Vector2 Pivot, float DeltaSeconds)
     {
-        public readonly int DeltaMillisecond => (int)(DeltaSeconds * 1000);
+        public TimeSpan DeltaTime => TimeSpan.FromSeconds(DeltaSeconds);
 
         public readonly Vector2 PositionToWorld(Vector2 position)
         {

@@ -21,9 +21,11 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.SystemFlows
         protected override async Task<InteractionEnd> ExecuteCoreAsync(IFlowContext context)
         {
             var controllView = context.GetRequired<ControllView>();
-            var systemControll = new GameSystemControll();
+            var timer = new GameSystemTimer();
+            var systemControll = new GameSystemControll(timer);
             using var systemContext = new FlowContext(context)
                 .With(systemControll);
+            timer.Start();
             try
             {
                 var currentStep = steps[GameStep.MainGameplay];
@@ -35,11 +37,13 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.SystemFlows
 
                     if (stepEnd.HasException || next == GameStep.ExitGame)
                     {
+                        timer.Stop();
                         return stepEnd;
                     }
                     else if (steps.TryGetValue(next, out var nextStep))
                     {
                         currentStep = nextStep;
+                        timer.SceneRestart();
                         continue;
                     }
                     else

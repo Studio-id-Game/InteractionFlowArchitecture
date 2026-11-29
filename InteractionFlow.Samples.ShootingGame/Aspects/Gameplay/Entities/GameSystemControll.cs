@@ -1,6 +1,6 @@
 namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Entities
 {
-    public sealed class GameSystemControll
+    public sealed class GameSystemControll(GameSystemTimer gameSystemTimer)
     {
         public enum GameStep
         {
@@ -11,5 +11,7 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Entities
         }
 
         public GameStep NextStep { get; set; }
+
+        public GameSystemTimer GameSystemTimer => gameSystemTimer;
     }
 }

@@ -46,7 +46,10 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Entities
                 var delay = updateTime - systemTimer.Elapsed;
                 var delayMS = delay.Milliseconds - 1;
 
-                await Task.Delay(delayMS, cancellationToken);
+                if (delayMS > 0)
+                {
+                    await Task.Delay(delayMS, cancellationToken);
+                }
 
                 while (systemTimer.Elapsed < target)
                 {

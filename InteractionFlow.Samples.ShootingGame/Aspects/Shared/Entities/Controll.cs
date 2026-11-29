@@ -1,17 +1,26 @@
+using InteractionFlow.Core.ResultAPI.Entities;
 using System.Numerics;
 using System.Threading;
+using System.Threading.Tasks;
 
 namespace InteractionFlow.Samples.ShootingGame.Aspects.Shared.Entities
 {
     public class Controll
     {
         private readonly Lock gate = new();
+        private readonly TaskCompletionSource viewReady = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
         private Vector2 move;
         private bool action1;
         private bool action2;
         private bool menu;
         private bool exit;
+
+        public Task WaitForViewReadyAsync(CancellationToken cancellationToken = default)
+            => viewReady.Task.WaitAsync(cancellationToken);
+
+        public bool NotifyViewReady(Result result = default)
+            => result.Resolve(viewReady.TrySetResult, viewReady.TrySetException);
 
         public void Write(Vector2 move, bool action1, bool action2, bool menu, bool exit)
         {

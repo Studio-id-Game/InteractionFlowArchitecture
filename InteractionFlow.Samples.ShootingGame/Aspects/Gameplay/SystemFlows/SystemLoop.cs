@@ -21,10 +21,12 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.SystemFlows
         protected override async Task<InteractionEnd> ExecuteCoreAsync(IFlowContext context)
         {
             var controllView = context.GetRequired<ControllView>();
+            var controll = context.GetRequired<Controll>();
             var timer = new GameSystemTimer();
             var systemControll = new GameSystemControll(timer);
             using var systemContext = new FlowContext(context)
                 .With(systemControll);
+            await controll.WaitForViewReadyAsync();
             timer.Start();
             try
             {

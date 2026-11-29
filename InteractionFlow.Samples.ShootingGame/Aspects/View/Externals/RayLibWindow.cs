@@ -8,6 +8,7 @@ using InteractionFlow.Samples.ShootingGame.Aspects.View.Entities;
 using InteractionFlow.Samples.ShootingGame.Aspects.View.ExternalPorts;
 using InteractionFlow.Samples.ShootingGame.Aspects.View.Profiling.Entities;
 using Raylib_cs;
+using System;
 using System.Collections.Generic;
 using System.Numerics;
 
@@ -88,6 +89,8 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.Externals
         {
             Raylib.InitWindow(windowWidth, windowHeight, windowName);
             Raylib.SetTargetFPS(targetFPS);
+
+            Console.WriteLine($"\n[{windowName}] View Ready.\n");
             return GetEnd();
         }
 

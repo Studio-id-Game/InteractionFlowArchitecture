@@ -27,7 +27,8 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
         private static readonly WorldData world = new(new(200, 200), new(0.5f, 0.5f), 0.1f);
 
         [Fact]
-        public void InputIsConsumedOnlyWhenExplicitlyRefreshed()
+        // 入力元への書き込みは、明示的な更新まで現在のスナップショットに反映しない。
+        public void InputSnapshotsChangeOnlyWhenExplicitlyRefreshed()
         {
             var input = new Controll();
             input.Write(Vector2.UnitX, true, false, false, false);
@@ -39,14 +40,30 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
             Assert.Equal(Vector2.UnitX, snapshot.Move);
             Assert.True(snapshot.Action1);
 
-            input.Write(Vector2.UnitY, false, true, false, true);
+            // 移動と射撃は継続入力なので、読み取っても解除されない。
+            info.UpdateControll();
+            Assert.Equal(snapshot, info.Input);
+            snapshot = info.Input;
+
+            input.Write(Vector2.UnitY, false, true, true, true);
             Assert.Same(snapshot, info.Input);
             info.UpdateControll();
             Assert.Equal(Vector2.UnitY, info.Input.Move);
             Assert.False(info.Input.Action1);
             Assert.True(info.Input.Action2);
+            Assert.True(info.Input.Menu);
             Assert.True(info.Input.Exit);
 
+            // 単発の操作だけを消費し、移動は次の書き込みまで保持する。
+            info.UpdateControll();
+            Assert.Equal(Vector2.UnitY, info.Input.Move);
+            Assert.False(info.Input.Action1);
+            Assert.False(info.Input.Action2);
+            Assert.False(info.Input.Menu);
+            Assert.False(info.Input.Exit);
+
+            input.Write(default, false, false, false, false);
+            Assert.Equal(Vector2.UnitY, info.Input.Move);
             info.UpdateControll();
             Assert.Equal(ControllData.None, info.Input);
         }
@@ -125,20 +142,47 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
         [InlineData(GameObjectLifeTime.Awaik)]
         [InlineData(GameObjectLifeTime.Destroy)]
         [InlineData(GameObjectLifeTime.Remove)]
+        // 中間状態への到達待ちではなく、対象のコールバックから追加要求できることを検証する。
         public void LifecycleCallbacksCanRequestObjects(GameObjectLifeTime state)
         {
             using var storage = new GameObjectStorage();
             var system = new GameplayReaction(storage, new PerformanceProfilerBagNull());
             var info = new GameObjectUpdateInfo(world, new Controll());
             var parent = Register(storage, new ProbeIdFactory());
-            parent.AdvanceTo(state, info);
+            var callbackCount = 0;
             Action<List<GameObjectId>> request = additions =>
+            {
+                Assert.Equal(state, parent.State);
+                callbackCount++;
                 additions.Add(GameObjectId.New<Probe>(id => new Probe(id)));
-            parent.Creating = request;
-            parent.Destroying = request;
-            parent.Removing = request;
+            };
+
+            switch (state)
+            {
+                case GameObjectLifeTime.Awaik:
+                    parent.Creating = request;
+                    break;
+                case GameObjectLifeTime.Destroy:
+                    // 破壊期間を設け、削除へ直行せずOnDestroyを実行できる状態にする。
+                    parent.DestroyingTimer.MaxTime = world.DeltaSeconds;
+                    RunFrame(system, info);
+                    parent.LivingTimer.MaxTime = 0;
+                    RunFrame(system, info);
+                    Assert.Equal(GameObjectLifeTime.Destroy, parent.State);
+                    parent.Destroying = request;
+                    break;
+                case GameObjectLifeTime.Remove:
+                    // Removeは同じ更新内で通過するため、遷移前にOnRemoveの検証を設定する。
+                    RunFrame(system, info);
+                    parent.LivingTimer.MaxTime = 0;
+                    parent.Removing = request;
+                    break;
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(state));
+            }
 
             RunFrame(system, info);
+            Assert.Equal(1, callbackCount);
             var objects = new List<GameObject>();
             storage.GetObjectsSafe(objects);
             Assert.Equal(2, objects.Count);
@@ -194,6 +238,8 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
             Assert.Contains(bullets, obj => obj.Position == new Vector2(15, 2));
             Assert.Contains(bullets, obj => obj.Position == new Vector2(5, 2));
 
+            // 次フレームでは移動と射撃を明示的に解除し、既存の弾の更新を確認する。
+            input.Write(default, false, false, false, false);
             RunFrame(system, info);
             Assert.Equal(new Vector2(10, 0), player.Position);
             Assert.All(bullets, obj => Assert.Equal(new Vector2(obj.Position.X, 22), obj.Position));
@@ -233,11 +279,18 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
             using var context = new FlowContext();
             var initialized = await init.ExecuteAsync(context);
             Assert.False(initialized.HasException, initialized.Exception?.ToString());
-            Assert.Equal(2, scope.GetRequiredService<IGameObjectStorage>().GetCountSafe());
+            var storage = scope.GetRequiredService<IGameObjectStorage>();
+            // 共通Initでは配置せず、MainGameplay内のGameInitが初期オブジェクトを構成する。
+            Assert.Equal(0, storage.GetCountSafe());
             context.GetRequired<Controll>().Write(default, false, false, false, true);
 
             var end = await game.ExecuteAsync(context).WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
             Assert.False(end.HasException, end.Exception?.ToString());
+            var objects = new List<GameObject>();
+            storage.GetObjectsSafe(objects);
+            Assert.Equal(2, objects.Count);
+            Assert.Single(objects, obj => obj is Player);
+            Assert.Single(objects, obj => obj is Enemy);
         }
 
         private static void RunFrame(GameplayReaction system, GameObjectUpdateInfo info)
@@ -263,16 +316,6 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
             public Action<List<GameObjectId>>? Creating { get; set; }
             public Action<List<GameObjectId>>? Destroying { get; set; }
             public Action<List<GameObjectId>>? Removing { get; set; }
-            public void AdvanceTo(GameObjectLifeTime target, GameObjectUpdateInfo info)
-            {
-                var additions = new List<GameObjectId>();
-                while (State != target)
-                {
-                    if (State == GameObjectLifeTime.Living)
-                        LivingTimer.MaxTime = 0;
-                    Update(info, additions);
-                }
-            }
             protected override void OnUpdate(GameObjectUpdateInfo info, List<GameObjectId> additions) => Updating?.Invoke(info, additions);
             protected override void OnCollision(GameObjectCollisionInfo info, GameObject other) => Colliding?.Invoke(other);
             protected override void OnCreate(GameObjectUpdateInfo info, List<GameObjectId> additions) => Creating?.Invoke(additions);

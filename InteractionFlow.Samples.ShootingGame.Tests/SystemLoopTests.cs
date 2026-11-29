@@ -34,6 +34,9 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
             var input = context.GetRequired<Controll>();
             var view = context.GetRequired<ControllView>();
 
+            // 実ウィンドウを使わず準備完了を通知し、起動後のExitによる全体終了を検証する。
+            Assert.True(input.NotifyViewReady());
+
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
             timeout.CancelAfter(TimeSpan.FromSeconds(10));
             var run = system.ExecuteAsync(context);

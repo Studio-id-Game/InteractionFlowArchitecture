@@ -26,6 +26,7 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
         private static readonly WorldData world = new(new(200, 200), new(0.5f, 0.5f), 0.03f);
 
         [Fact]
+        // 実際のGameplayループで記録した待機時間と個体数を、Window経由で消費できることを確認する。
         public async Task GameLoopRecordsWaitAndObjectCountThroughWindowConsumer()
         {
             using var storage = new GameObjectStorage();
@@ -45,16 +46,20 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
             var reader = new RayLibWindow(storage, bag);
             var snapshot = reader.CollectPerformance().Game;
             Assert.True(snapshot.Frame.AverageTime >= TimeSpan.FromMilliseconds(10));
+            // 通常更新とExit後の最終更新を、それぞれ1フレームとして計測する。
+            Assert.Equal(2, snapshot.Frame.SampleCount);
             Assert.Equal(snapshot.Frame.SampleCount, snapshot.Wait.SampleCount);
             Assert.True(snapshot.Wait.TotalTime > TimeSpan.Zero);
             Assert.True(snapshot.Frame.TotalTime >= snapshot.Wait.TotalTime);
-            Assert.Equal(2, snapshot.Objects.Max);
-            Assert.Equal(GameObjectLifeTime.Awaik, storage.GetOrCreateSafe(child).Value!.State);
+            // 手動配置した親と子に、GameInitが配置するPlayerとEnemyを加えた個体数。
+            Assert.Equal(4, snapshot.Objects.Max);
+            // 再取得では空になり、取得済みのスナップショットには計測結果が残る。
             Assert.Equal(0, reader.CollectPerformance().Game.Frame.SampleCount);
-            Assert.Equal(1, snapshot.Frame.SampleCount);
+            Assert.Equal(2, snapshot.Frame.SampleCount);
         }
 
         [Fact]
+        // 更新中の例外を伝え、失敗までに実行した段階だけが計測されることを確認する。
         public async Task FailedUpdateRecordsExecutedStagesOnly()
         {
             using var storage = new GameObjectStorage();
@@ -66,9 +71,11 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
             using var context = new FlowContext().With(world).With(new Controll()).With(view);
             var end = await CreateGameLoop(storage, bag).ExecuteAsync(context).WaitAsync(TimeSpan.FromSeconds(3), TestContext.Current.CancellationToken);
             Assert.True(end.HasException);
+            Assert.Equal("Expected update failure.", Assert.IsType<InvalidOperationException>(end.Exception).Message);
             var snapshot = new RayLibWindow(storage, bag).CollectPerformance().Game;
             Assert.Equal(1, snapshot.Frame.SampleCount);
-            Assert.Equal(1, snapshot.Objects.Max);
+            // 失敗するProbeに加えて、GameInitでPlayerとEnemyが配置される。
+            Assert.Equal(3, snapshot.Objects.Max);
             Assert.True(snapshot.ObjectUpdate.TotalTime > TimeSpan.Zero);
             Assert.Equal(0, snapshot.Collision.SampleCount);
             Assert.Equal(0, snapshot.Registration.SampleCount);

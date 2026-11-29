@@ -50,8 +50,8 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.Externals
                     $"\tWait: {game.Wait.AverageTime.TotalSeconds / world.DeltaSeconds:0.00}\n"
                     :
                     $"Objects: {game.Objects.Max:0000}\n" +
-                    $"TPS: {1.0 / game.Frame.AverageTime.TotalSeconds:0}\n" +
-                    $"FPS: {1.0 / view.Frame.AverageTime.TotalSeconds:0}";
+                    $"TPS: {1.0 / game.Frame.AverageTime.TotalSeconds:000}\n" +
+                    $"FPS: {1.0 / view.Frame.AverageTime.TotalSeconds:000}";
                 accumulated = default;
                 remaining = RemainingTime;
             }
@@ -111,6 +111,9 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.Externals
                     using (profilers.GetProfiler<RenderMetrics.EndDrawing>()?.TimeMeasure() ?? default)
                         Raylib.EndDrawing();
                 }
+
+                // Dummy Stress
+                // Task.Delay(TimeSpan.FromSeconds(0.1f * (DateTime.Now.TimeOfDay.Seconds % 2))).GetAwaiter().GetResult();
             }
             finally
             {
@@ -121,6 +124,7 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.Externals
                 }
                 performanceChecker.Update(world, snapshot);
             }
+
             return GetEnd();
         }
 

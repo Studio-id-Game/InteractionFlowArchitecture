@@ -111,7 +111,7 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
             var updateInfo = new GameObjectUpdateInfo(world, input);
             using var context = new FlowContext().With(world).With(input)
                 .With(updateInfo).With(new GameObjectCollisionInfo(world)).With(new DrawSystem());
-            var update = new GameUpdate(exceptions, cancellation, new GameSystemReactionCollisionGrid(storage, bag), storage, bag);
+            var update = new GameUpdate(exceptions, cancellation, new GameplayCollisionGridReaction(storage, bag), storage, bag);
             var window = new RayLibWindow(storage, bag) { RequestFilter = filter, ProfileMode = mode };
             var open = new ViewOpen(exceptions, cancellation, window);
             var view = new ViewUpdate(exceptions, cancellation, new BenchmarkInput(), window);
@@ -136,7 +136,7 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
                         if (frame == 0)
                             Volatile.Write(ref measurementStart, started);
                         updateInfo.UpdateControll();
-                        if (updateInfo.Controll.Exit)
+                        if (updateInfo.Input.Exit)
                             throw new OperationCanceledException("Capacity window closed.");
                         var end = await update.ExecuteAsync(context);
                         if (end.HasException)
@@ -236,9 +236,9 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
         private sealed class BenchmarkInput : Operation, IPlayerControllPort
         {
             public override void ForceResetMemoryState() { }
-            public Result UpdateControll(Controll input)
+            public Result UpdateControll(ViewUpdateInfo viewUpdateInfo)
             {
-                input.Write(default, false, false, false, Raylib.WindowShouldClose());
+                viewUpdateInfo.Output?.Write(default, false, false, false, Raylib.WindowShouldClose());
                 return Result.Success;
             }
         }

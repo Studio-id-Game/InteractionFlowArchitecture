@@ -103,7 +103,7 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
             var bag = new TestProfilerBag();
             bag.EnableGame();
             var reader = new RayLibWindow(storage, bag);
-            var system = new GameSystemReactionCollisionGrid(storage, bag);
+            var system = new GameplayCollisionGridReaction(storage, bag);
             var info = new GameObjectUpdateInfo(world, new Controll());
 
 
@@ -149,7 +149,7 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
             var bag = new TestProfilerBag();
             bag.EnableGame();
             var reader = new RayLibWindow(storage, bag);
-            IGameSystemReactionPort system = grid ? new GameSystemReactionCollisionGrid(storage, bag) : new GameSystemReaction(storage, bag);
+            ISystemReactionPort system = grid ? new GameplayCollisionGridReaction(storage, bag) : new GameplayReaction(storage, bag);
             var info = new GameObjectUpdateInfo(world, new Controll());
 
             for (int frame = 0; frame < 3; frame++)
@@ -168,7 +168,7 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
             public int Index => index;
             public Action<List<GameObjectId>>? Updating { get; set; }
             public override float HitRadius => radius;
-            public override bool ShouldRemove => index % 7 == 0;
+            protected override bool ShouldRemove => index % 7 == 0;
             protected override void OnUpdate(GameObjectUpdateInfo info, List<GameObjectId> additions)
             {
                 Position += new Vector2(index % 2 == 0 ? 0.1f : -0.1f, 0);

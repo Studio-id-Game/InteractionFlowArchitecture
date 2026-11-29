@@ -32,30 +32,30 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
             var input = new Controll();
             input.Write(Vector2.UnitX, true, false, false, false);
             var info = new GameObjectUpdateInfo(world, input);
-            Assert.Same(ControllData.None, info.Controll);
+            Assert.Same(ControllData.None, info.Input);
 
             info.UpdateControll();
-            var snapshot = info.Controll;
+            var snapshot = info.Input;
             Assert.Equal(Vector2.UnitX, snapshot.Move);
             Assert.True(snapshot.Action1);
 
             input.Write(Vector2.UnitY, false, true, false, true);
-            Assert.Same(snapshot, info.Controll);
+            Assert.Same(snapshot, info.Input);
             info.UpdateControll();
-            Assert.Equal(Vector2.UnitY, info.Controll.Move);
-            Assert.False(info.Controll.Action1);
-            Assert.True(info.Controll.Action2);
-            Assert.True(info.Controll.Exit);
+            Assert.Equal(Vector2.UnitY, info.Input.Move);
+            Assert.False(info.Input.Action1);
+            Assert.True(info.Input.Action2);
+            Assert.True(info.Input.Exit);
 
             info.UpdateControll();
-            Assert.Equal(ControllData.None, info.Controll);
+            Assert.Equal(ControllData.None, info.Input);
         }
 
         [Fact]
         public void NewObjectsAreRegisteredAfterCollisionsAndUpdatedNextFrame()
         {
             using var storage = new GameObjectStorage();
-            var system = new GameSystemReaction(storage, new PerformanceProfilerBagNull());
+            var system = new GameplayReaction(storage, new PerformanceProfilerBagNull());
             var info = new GameObjectUpdateInfo(world, new Controll());
             var events = new List<string>();
             Probe? child = null;
@@ -97,7 +97,7 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
         public void AllObjectsAndFramesReuseTheSameAdditionsBuffer()
         {
             using var storage = new GameObjectStorage();
-            var system = new GameSystemReaction(storage, new PerformanceProfilerBagNull());
+            var system = new GameplayReaction(storage, new PerformanceProfilerBagNull());
             var info = new GameObjectUpdateInfo(world, new Controll());
             List<GameObjectId>? buffer = null;
             var frames = 0;
@@ -128,7 +128,7 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
         public void LifecycleCallbacksCanRequestObjects(GameObjectLifeTime state)
         {
             using var storage = new GameObjectStorage();
-            var system = new GameSystemReaction(storage, new PerformanceProfilerBagNull());
+            var system = new GameplayReaction(storage, new PerformanceProfilerBagNull());
             var info = new GameObjectUpdateInfo(world, new Controll());
             var parent = Register(storage, new ProbeIdFactory());
             parent.AdvanceTo(state, info);
@@ -149,7 +149,7 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
         public void FailedUpdatesDiscardPendingRequests()
         {
             using var storage = new GameObjectStorage();
-            var system = new GameSystemReaction(storage, new PerformanceProfilerBagNull());
+            var system = new GameplayReaction(storage, new PerformanceProfilerBagNull());
             var info = new GameObjectUpdateInfo(world, new Controll());
             var created = false;
             var parent = Register(storage, new ProbeIdFactory((_, additions) =>
@@ -176,7 +176,7 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
             using var storage = new GameObjectStorage();
             var id = GameObjectId.New<Player>(id => new Player(id));
             var player = Assert.IsType<Player>(storage.GetOrCreateSafe(id).Value);
-            var system = new GameSystemReaction(storage, new PerformanceProfilerBagNull());
+            var system = new GameplayReaction(storage, new PerformanceProfilerBagNull());
             var input = new Controll();
             var info = new GameObjectUpdateInfo(world, input);
             // Complete creation and advance the living timer before testing a ready shot.
@@ -205,10 +205,11 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
         public async Task GameLoopPreservesExitQueuedBeforeStartup()
         {
             using var storage = new GameObjectStorage();
-            var system = new GameSystemReaction(storage, new PerformanceProfilerBagNull());
+            var system = new GameplayReaction(storage, new PerformanceProfilerBagNull());
             var exceptions = new ConsoleExceptionHandling();
             var cancellation = new ConsoleCancellationHandling();
-            var loop = new MainGameplay(new GameUpdate(exceptions, cancellation, system, storage, new PerformanceProfilerBagNull()),
+            var loop = new MainGameplay(new GameInit(exceptions, cancellation, system),
+                new GameUpdate(exceptions, cancellation, system, storage, new PerformanceProfilerBagNull()),
                 new GameExit(exceptions, cancellation, system));
             var input = new Controll();
             var view = new ControllView();
@@ -239,7 +240,7 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
             Assert.False(end.HasException, end.Exception?.ToString());
         }
 
-        private static void RunFrame(GameSystemReaction system, GameObjectUpdateInfo info)
+        private static void RunFrame(GameplayReaction system, GameObjectUpdateInfo info)
         {
             info.UpdateControll();
             var end = system.Update(info, new GameObjectCollisionInfo(info.World));

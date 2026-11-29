@@ -139,7 +139,7 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
             using var storage = new GameObjectStorage();
             storage.GetOrCreateSafe(GameObjectId.New(id => new Probe(id))).ThrowIfError();
             var bag = new TestProfilerBag();
-            var system = new GameSystemReactionCollisionGrid(storage, bag);
+            var system = new GameplayCollisionGridReaction(storage, bag);
             var update = new GameUpdate(new ConsoleExceptionHandling(), new ConsoleCancellationHandling(),
                 system, storage, bag);
             bag.EnableGame();

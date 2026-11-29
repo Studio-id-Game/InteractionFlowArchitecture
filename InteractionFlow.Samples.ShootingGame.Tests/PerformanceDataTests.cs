@@ -84,7 +84,7 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
             storage.GetOrCreateSafe(GameObjectId.New<FrameProbe>(id => new FrameProbe(id,
                 additions => { Thread.Sleep(30); additions.Add(child); }, () => Thread.Sleep(30)))).ThrowIfError();
             storage.GetOrCreateSafe(GameObjectId.New<FrameProbe>(id => new FrameProbe(id, null))).ThrowIfError();
-            var end = new GameSystemReaction(storage, bag).Update(new GameObjectUpdateInfo(world, new Controll()), new GameObjectCollisionInfo(world));
+            var end = new GameplayReaction(storage, bag).Update(new GameObjectUpdateInfo(world, new Controll()), new GameObjectCollisionInfo(world));
             Assert.False(end.HasException, end.Exception?.ToString());
             var result = new RayLibWindow(storage, bag).CollectPerformance().Game;
             Assert.True(result.ObjectUpdate.AverageTime >= TimeSpan.FromMilliseconds(10));
@@ -121,10 +121,11 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
 
         private static MainGameplay CreateGameLoop(GameObjectStorage storage, IPerformanceProfilerBag bag)
         {
-            var system = new GameSystemReaction(storage, bag);
+            var system = new GameplayReaction(storage, bag);
             var exceptions = new ConsoleExceptionHandling();
             var cancellation = new ConsoleCancellationHandling();
-            return new MainGameplay(new GameUpdate(exceptions, cancellation, system, storage, bag), new GameExit(exceptions, cancellation, system));
+            return new MainGameplay(new GameInit(exceptions, cancellation, system),
+                new GameUpdate(exceptions, cancellation, system, storage, bag), new GameExit(exceptions, cancellation, system));
         }
 
         private sealed class FrameProbe(GameObjectId id, Action<List<GameObjectId>>? update, Action? collision = null) : GameObject(id)
@@ -151,7 +152,7 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
         private sealed class NoInput : Operation, IPlayerControllPort
         {
             public override void ForceResetMemoryState() { }
-            public Result UpdateControll(Controll input) => Result.Success;
+            public Result UpdateControll(ViewUpdateInfo viewUpdateInfo) => Result.Success;
         }
     }
 }

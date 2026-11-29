@@ -128,7 +128,7 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
         private sealed class Fixture : IDisposable
         {
             private readonly GameObjectStorage storage = new();
-            private readonly IGameSystemReactionPort system;
+            private readonly ISystemReactionPort system;
             private readonly GameObjectUpdateInfo update = new(world, new Controll());
             private readonly GameObjectCollisionInfo collision = new(world);
             private readonly List<Probe> objects = [];
@@ -157,7 +157,7 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
                 bag.SetEnabled<GameMetrics.Collision>(true);
                 bag.SetEnabled<GameMetrics.Registration>(true);
                 window = new RayLibWindow(storage, bag);
-                system = grid ? new GameSystemReactionCollisionGrid(storage, bag) : new GameSystemReaction(storage, bag);
+                system = grid ? new GameplayCollisionGridReaction(storage, bag) : new GameplayReaction(storage, bag);
             }
 
             public void Step()

@@ -54,8 +54,7 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Interactions
                 try
                 {
                     using var wait = profiler_Wait?.TimeMeasure() ?? default;
-                    if (!timer.IsCompleted)
-                        await timer;
+                    await timer;
                 }
                 catch (OperationCanceledException)
                 {

@@ -18,7 +18,7 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Interactions
     {
         protected override async ValueTask<ReactionEnd> ExecuteCoreAsync(IFlowContext context)
         {
-            var systemControll = context.TryGet<GameSystemControll>(out var _systemControll) ? _systemControll : null;
+            var systemControll = context.GetRequired<GameSystemControll>();
             return reaction.Init(systemControll);
         }
     }

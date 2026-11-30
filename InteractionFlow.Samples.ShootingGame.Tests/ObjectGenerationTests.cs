@@ -82,6 +82,7 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
             using var storage = new GameObjectStorage();
             var system = CreateReaction(storage, useGrid);
             var info = new GameObjectUpdateInfo(world, new Controll());
+            var systemControll = GameplayTestSupport.CreateSystemControll();
             var events = new List<string>();
             Probe? child = null;
             var childId = GameObjectId.New<Probe>(id =>
@@ -104,7 +105,7 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
             var witness = Register(storage, new ProbeIdFactory());
             witness.Colliding = _ => events.Add("collision");
 
-            RunFrame(system, info);
+            RunFrame(system, systemControll, info);
             Assert.NotNull(child);
             Assert.Equal(3, storage.GetCountSafe());
             Assert.Equal(GameObjectLifeTime.Awaik, child.State);
@@ -113,7 +114,7 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
             Assert.DoesNotContain("update-child", events);
             Assert.DoesNotContain("collide-child", events);
 
-            RunFrame(system, info);
+            RunFrame(system, systemControll, info);
             Assert.Equal(GameObjectLifeTime.Living, child.State);
             Assert.Contains("update-child", events);
             Assert.Contains("collide-child", events);
@@ -126,6 +127,7 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
             using var storage = new GameObjectStorage();
             var system = new GameplayReaction(storage, new PerformanceProfilerBagNull());
             var info = new GameObjectUpdateInfo(world, new Controll());
+            var systemControll = GameplayTestSupport.CreateSystemControll();
             List<GameObjectId>? buffer = null;
             var frames = 0;
             Register(storage, new ProbeIdFactory((_, additions) =>
@@ -138,10 +140,10 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
             }));
             Register(storage, new ProbeIdFactory((_, additions) => Assert.Same(buffer, additions)));
 
-            RunFrame(system, info);
+            RunFrame(system, systemControll, info);
             Assert.NotNull(buffer);
             Assert.Empty(buffer);
-            RunFrame(system, info);
+            RunFrame(system, systemControll, info);
             Assert.Empty(buffer);
             var objects = new List<GameObject>();
             storage.GetObjectsSafe(objects);
@@ -158,6 +160,7 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
             using var storage = new GameObjectStorage();
             var system = new GameplayReaction(storage, new PerformanceProfilerBagNull());
             var info = new GameObjectUpdateInfo(world, new Controll());
+            var systemControll = GameplayTestSupport.CreateSystemControll();
             var parent = Register(storage, new ProbeIdFactory());
             var callbackCount = 0;
             Action<List<GameObjectId>> request = additions =>
@@ -175,15 +178,15 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
                 case GameObjectLifeTime.Destroy:
                     // 破壊期間を設け、削除へ直行せずOnDestroyを実行できる状態にする。
                     parent.DestroyingTimer.MaxTime = world.DeltaSeconds;
-                    RunFrame(system, info);
+                    RunFrame(system, systemControll, info);
                     parent.LivingTimer.MaxTime = 0;
-                    RunFrame(system, info);
+                    RunFrame(system, systemControll, info);
                     Assert.Equal(GameObjectLifeTime.Destroy, parent.State);
                     parent.Destroying = request;
                     break;
                 case GameObjectLifeTime.Remove:
                     // Removeは同じ更新内で通過するため、遷移前にOnRemoveの検証を設定する。
-                    RunFrame(system, info);
+                    RunFrame(system, systemControll, info);
                     parent.LivingTimer.MaxTime = 0;
                     parent.Removing = request;
                     break;
@@ -191,7 +194,7 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
                     throw new ArgumentOutOfRangeException(nameof(state));
             }
 
-            RunFrame(system, info);
+            RunFrame(system, systemControll, info);
             Assert.Equal(1, callbackCount);
             var objects = new List<GameObject>();
             storage.GetObjectsSafe(objects);
@@ -208,6 +211,7 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
             using var storage = new GameObjectStorage();
             var system = CreateReaction(storage, useGrid);
             var info = new GameObjectUpdateInfo(world, new Controll());
+            var systemControll = GameplayTestSupport.CreateSystemControll();
             var created = false;
             var parent = Register(storage, new ProbeIdFactory((_, additions) =>
             {
@@ -219,12 +223,12 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
                 throw new InvalidOperationException("Update failed.");
             }));
 
-            var end = system.Update(info, new GameObjectCollisionInfo(world));
+            var end = system.Update(systemControll, info, new GameObjectCollisionInfo(world));
             Assert.True(end.HasException);
             Assert.False(created);
             Assert.Equal(1, storage.GetCountSafe());
             parent.Updating = (_, additions) => Assert.Empty(additions);
-            RunFrame(system, info);
+            RunFrame(system, systemControll, info);
             Assert.False(created);
             Assert.Equal(1, storage.GetCountSafe());
         }
@@ -236,14 +240,15 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
             var id = GameObjectId.New<Player>(id => new Player(id));
             var player = Assert.IsType<Player>(storage.GetOrCreateSafe(id).Value);
             var system = new GameplayReaction(storage, new PerformanceProfilerBagNull());
+            var systemControll = GameplayTestSupport.CreateSystemControll();
             var input = new Controll();
             var info = new GameObjectUpdateInfo(world, input);
             // Complete creation and advance the living timer before testing a ready shot.
-            RunFrame(system, info);
-            RunFrame(system, info);
+            RunFrame(system, systemControll, info);
+            RunFrame(system, systemControll, info);
             input.Write(Vector2.UnitX, true, false, false, false);
 
-            RunFrame(system, info);
+            RunFrame(system, systemControll, info);
             Assert.Equal(new Vector2(10, 0), player.Position);
             var objects = new List<GameObject>();
             storage.GetObjectsSafe(objects);
@@ -255,7 +260,7 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
 
             // 次フレームでは移動と射撃を明示的に解除し、既存の弾の更新を確認する。
             input.Write(default, false, false, false, false);
-            RunFrame(system, info);
+            RunFrame(system, systemControll, info);
             Assert.Equal(new Vector2(10, 0), player.Position);
             Assert.All(bullets, obj => Assert.Equal(new Vector2(obj.Position.X, 22), obj.Position));
             storage.GetObjectsSafe(objects);
@@ -274,7 +279,8 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
                 new GameExit(exceptions, cancellation, system));
             var input = new Controll();
             var view = new ControllView();
-            using var context = new FlowContext().With(world).With(input).With(view);
+            using var context = new FlowContext().With(world).With(input).With(view)
+                .With(GameplayTestSupport.CreateSystemControll());
             input.Write(default, false, false, false, true);
 
             var end = await loop.ExecuteAsync(context).WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
@@ -302,6 +308,7 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
             var storage = scope.GetRequiredService<IGameObjectStorage>();
             // 共通Initでは配置せず、MainGameplay内のGameInitが初期オブジェクトを構成する。
             Assert.Equal(0, storage.GetCountSafe());
+            context.With(GameplayTestSupport.CreateSystemControll());
             // 開始前のExit保持は専用テストで確認し、ここでは構築したループを開始してから終了させる。
             var run = game.ExecuteAsync(context);
             context.GetRequired<Controll>().Write(default, false, false, false, true);
@@ -320,10 +327,10 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
             return useGrid ? new GameplayCollisionGridReaction(storage, bag) : new GameplayReaction(storage, bag);
         }
 
-        private static void RunFrame(ISystemReactionPort system, GameObjectUpdateInfo info)
+        private static void RunFrame(ISystemReactionPort system, GameSystemControll systemControll, GameObjectUpdateInfo info)
         {
             info.UpdateControll();
-            var end = system.Update(info, new GameObjectCollisionInfo(info.World));
+            var end = system.Update(systemControll, info, new GameObjectCollisionInfo(info.World));
             Assert.False(end.HasException, end.Exception?.ToString());
         }
 

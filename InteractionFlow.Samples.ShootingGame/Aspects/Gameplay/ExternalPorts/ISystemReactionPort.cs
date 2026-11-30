@@ -7,10 +7,10 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.ExternalPorts
 {
     internal interface ISystemReactionPort : IReactionPort
     {
-        ReactionEnd Init(GameSystemControll? systemControll);
+        ReactionEnd Init(GameSystemControll systemControll);
 
-        ReactionEnd Update(GameObjectUpdateInfo updateInfo, GameObjectCollisionInfo collisionInfo);
+        ReactionEnd Update(GameSystemControll systemControll, GameObjectUpdateInfo updateInfo, GameObjectCollisionInfo collisionInfo);
 
-        ReactionEnd Exit(GameSystemControll? systemControll);
+        ReactionEnd Exit(GameSystemControll systemControll);
     }
 }

@@ -1,3 +1,4 @@
+using InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Entities;
 using InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.ExternalPorts;
 using InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Externals;
 using InteractionFlow.Samples.ShootingGame.Aspects.Shared.Entities;
@@ -129,6 +130,7 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
         {
             private readonly GameObjectStorage storage = new();
             private readonly ISystemReactionPort system;
+            private readonly GameSystemControll systemControll = GameplayTestSupport.CreateSystemControll();
             private readonly GameObjectUpdateInfo update = new(world, new Controll());
             private readonly GameObjectCollisionInfo collision = new(world);
             private readonly List<Probe> objects = [];
@@ -162,7 +164,7 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
 
             public void Step()
             {
-                var end = system.Update(update, collision);
+                var end = system.Update(systemControll, update, collision);
                 if (end.HasException) throw new InvalidOperationException("Benchmark update failed.", end.Exception);
                 Frames++;
             }

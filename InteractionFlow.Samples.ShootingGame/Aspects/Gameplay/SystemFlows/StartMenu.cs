@@ -13,7 +13,7 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.SystemFlows
         {
             var world = context.GetRequired<WorldData>();
             var controll = context.GetRequired<Controll>();
-            var systemControll = context.TryGet<GameSystemControll>(out var _systemControll) ? _systemControll : null;
+            var systemControll = context.GetRequired<GameSystemControll>();
             var controllView = context.TryGet<ControllView>(out var _controllView) ? _controllView : null;
             var updateInfo = new GameObjectUpdateInfo(world, controll, controllView);
             var collisionInfo = new GameObjectCollisionInfo(world);
@@ -21,7 +21,6 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.SystemFlows
                 .With(collisionInfo)
                 .With(updateInfo);
 
-            systemControll?.SetNextScene(GameSystemControll.GameScene.None);
             var end = await init.ExecuteAsync(startMenuContext);
 
             if (end.HasException)
@@ -33,19 +32,15 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.SystemFlows
             {
                 updateInfo.UpdateControll();
 
-                if (systemControll is { NextScene: not GameSystemControll.GameScene.None })
+                if (systemControll.NextScene != GameSystemControll.GameScene.None)
                 {
-                    end = await exit.ExecuteAsync(startMenuContext);
-                    if (end.HasException) return end;
-                    return await update.ExecuteAsync(startMenuContext);
+                    break;
                 }
 
                 if (updateInfo.Input.Exit)
                 {
-                    systemControll?.SetNextScene(GameSystemControll.GameScene.ExitGame);
-                    end = await exit.ExecuteAsync(startMenuContext);
-                    if (end.HasException) return end;
-                    return await update.ExecuteAsync(startMenuContext);
+                    systemControll.SetNextScene(GameSystemControll.GameScene.ExitGame);
+                    break;
                 }
 
                 end = await update.ExecuteAsync(startMenuContext);
@@ -55,6 +50,11 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.SystemFlows
                     return end;
                 }
             }
+
+            end = await exit.ExecuteAsync(startMenuContext);
+            while (!end.HasException && !systemControll.IsExitCompleted)
+                end = await update.ExecuteAsync(startMenuContext);
+            return end;
         }
     }
 }

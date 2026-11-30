@@ -67,10 +67,11 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
             var bag = new PerformanceProfilerBagNull();
             ISystemReactionPort system = grid ? new GameplayCollisionGridReaction(storage, bag) : new GameplayReaction(storage, bag);
             var info = new GameObjectUpdateInfo(world, new Controll());
+            var systemControll = GameplayTestSupport.CreateSystemControll();
 
             for (int frame = 0; frame < 3; frame++)
             {
-                var end = system.Update(info, new GameObjectCollisionInfo(world));
+                var end = system.Update(systemControll, info, new GameObjectCollisionInfo(world));
                 Assert.False(end.HasException, end.Exception?.ToString());
                 if (frame == 1)
                     system.ForceResetMemoryState();

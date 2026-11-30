@@ -13,7 +13,7 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Externals
     {
         public override string SystemName => "Gameplay";
 
-        public override Result CreateInitObjects(IGameObjectStorage gameObjectStorage, GameSystemControll? systemControll)
+        public override Result CreateInitObjects(IGameObjectStorage gameObjectStorage, GameSystemControll systemControll)
         {
             return Result.Success
                 .Then(() => gameObjectStorage.GetOrCreateSafe(GameObjectId.New(id => new Player(id, systemControll, true) { Transform = { Layer = 1 } })).WithoutValue)

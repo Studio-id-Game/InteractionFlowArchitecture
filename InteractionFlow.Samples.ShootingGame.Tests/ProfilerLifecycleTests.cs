@@ -145,6 +145,7 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
             bag.EnableGame();
             var world = new WorldData() { DeltaSeconds = 0 };
             using var context = new FlowContext()
+                .With(GameplayTestSupport.CreateSystemControll())
                 .With(new GameObjectUpdateInfo(world, new Controll()))
                 .With(new GameObjectCollisionInfo(world));
 

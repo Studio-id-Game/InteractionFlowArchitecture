@@ -32,16 +32,13 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Interactions
             using var frame = profiler_Frame?.TimeMeasure() ?? default;
             var updateInfo = context.GetRequired<GameObjectUpdateInfo>();
             var collisionInfo = context.GetRequired<GameObjectCollisionInfo>();
-            var systemControll = context.TryGet<GameSystemControll>(out var _systemControll) ? _systemControll : null;
+            var systemControll = context.GetRequired<GameSystemControll>();
 
-            var systemTimer = systemControll?.GameSystemTimer;
             var interval = updateInfo.World.DeltaTime;
             var ct = context.Cancellation.GetToken();
-            var timer = systemTimer == null
-                ? new ValueTask(Task.Delay(interval, ct))
-                : systemTimer.UpdateWaitAsync(interval, ct);
+            var timer = systemControll.GameSystemTimer.UpdateWaitAsync(interval, ct);
 
-            var end = reaction.Update(updateInfo, collisionInfo);
+            var end = reaction.Update(systemControll, updateInfo, collisionInfo);
             if (profiler_Objects is not null)
             {
                 using var count = profiler_Objects.CountMeasure();

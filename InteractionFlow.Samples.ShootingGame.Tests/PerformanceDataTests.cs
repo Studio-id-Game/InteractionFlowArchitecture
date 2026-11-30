@@ -42,7 +42,8 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
                 additions.Add(child);
                 input.Write(default, false, false, false, true);
             }))).ThrowIfError();
-            using var context = new FlowContext().With(world).With(input).With(view);
+            using var context = new FlowContext().With(world).With(input).With(view)
+                .With(GameplayTestSupport.CreateSystemControll());
             var end = await CreateGameLoop(storage, bag).ExecuteAsync(context).WaitAsync(TimeSpan.FromSeconds(3), TestContext.Current.CancellationToken);
             Assert.False(end.HasException, end.Exception?.ToString());
             var reader = new RayLibWindow(storage, bag);
@@ -69,7 +70,8 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
             var bag = new TestProfilerBag();
             bag.EnableGame();
             var view = new ControllView();
-            using var context = new FlowContext().With(world).With(new Controll()).With(view);
+            using var context = new FlowContext().With(world).With(new Controll()).With(view)
+                .With(GameplayTestSupport.CreateSystemControll());
             var end = await CreateGameLoop(storage, bag, useGrid).ExecuteAsync(context).WaitAsync(TimeSpan.FromSeconds(3), TestContext.Current.CancellationToken);
             Assert.True(end.HasException);
             Assert.Equal("Expected update failure.", Assert.IsType<InvalidOperationException>(end.Exception).Message);
@@ -96,7 +98,8 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
                 additions => { Thread.Sleep(30); additions.Add(child); }, () => Thread.Sleep(30)))).ThrowIfError();
             storage.GetOrCreateSafe(GameObjectId.New<FrameProbe>(id => new FrameProbe(id, null))).ThrowIfError();
             IGameplayReactionPort system = useGrid ? new GameplayCollisionGridReaction(storage, bag) : new GameplayReaction(storage, bag);
-            var end = system.Update(new GameObjectUpdateInfo(world, new Controll()), new GameObjectCollisionInfo(world));
+            var end = system.Update(GameplayTestSupport.CreateSystemControll(),
+                new GameObjectUpdateInfo(world, new Controll()), new GameObjectCollisionInfo(world));
             Assert.False(end.HasException, end.Exception?.ToString());
             var result = new RayLibWindow(storage, bag).CollectPerformance().Game;
             Assert.True(result.ObjectUpdate.AverageTime >= TimeSpan.FromMilliseconds(10));

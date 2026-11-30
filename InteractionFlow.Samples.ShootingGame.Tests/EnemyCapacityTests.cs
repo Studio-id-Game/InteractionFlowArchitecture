@@ -113,6 +113,7 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
             var viewUpdateInfo = new ViewUpdateInfo(world, viewInput, input);
             // ViewLoopを介さない測定なので、共有コンテキストと入力更新をここで準備する。
             using var context = new FlowContext().With(world).With(input).With(viewInput)
+                .With(GameplayTestSupport.CreateSystemControll())
                 .With(updateInfo).With(viewUpdateInfo).With(new GameObjectCollisionInfo(world)).With(new DrawSystem());
             var update = new GameUpdate(exceptions, cancellation, new GameplayCollisionGridReaction(storage, bag), storage, bag);
             var window = new RayLibWindow(storage, bag) { RequestFilter = filter, ProfileMode = mode };

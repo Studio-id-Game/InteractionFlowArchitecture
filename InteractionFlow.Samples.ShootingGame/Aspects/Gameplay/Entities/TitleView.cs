@@ -25,12 +25,12 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Entities
             var input = info.Input;
             if (input.Action2)
             {
-                systemControll.NextScene = GameSystemControll.GameScene.MainGameplay;
+                systemControll.SetNextScene(GameSystemControll.GameScene.MainGameplay);
             }
 
             if (input.Menu)
             {
-                systemControll.NextScene = GameSystemControll.GameScene.ExitGame;
+                systemControll.SetNextScene(GameSystemControll.GameScene.ExitGame);
             }
         }
 

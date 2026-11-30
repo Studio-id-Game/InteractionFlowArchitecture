@@ -30,8 +30,9 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Externals
             additions.Clear();
         }
 
-        public virtual ReactionEnd Init(GameSystemControll? systemControll)
+        public virtual ReactionEnd Init(GameSystemControll systemControll)
         {
+            systemControll.BeginScene();
             Console.WriteLine($"{SystemName} System Init");
 
             var result = CreateInitObjects(gameObjectStorage, systemControll);
@@ -45,14 +46,16 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Externals
             return GetEnd(result);
         }
 
-        public virtual ReactionEnd Exit(GameSystemControll? systemControll)
+        public virtual ReactionEnd Exit(GameSystemControll systemControll)
         {
             Console.WriteLine($"{SystemName} System Exit");
 
-            var objects = new List<GameObject>();
-            gameObjectStorage.GetObjectsSafe(objects);
+            // 終了開始時の対象を固定し、次の場面や常駐オブジェクトを終了更新へ巻き込まない。
+            systemControll.BeginExit();
+            gameObjectStorage.GetObjectsSafe(gameObjectsCopy);
+            gameObjectsCopy.RemoveAll(static obj => obj is not SceneObejct);
 
-            foreach (var item in objects)
+            foreach (var item in gameObjectsCopy)
             {
                 if (item is SceneObejct stageObejct)
                 {
@@ -60,21 +63,23 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Externals
                 }
             }
 
+            if (IsAllRemoved(gameObjectsCopy))
+            {
+                systemControll.CompleteExit();
+            }
+
             return GetEnd();
         }
 
-        protected virtual void PreUpdate()
+        protected virtual void PreUpdate(List<GameObject> gameObjectsCopy, GameSystemControll systemControll)
         {
-            additions.Clear();
-            gameObjectStorage.GetObjectsSafe(gameObjectsCopy);
         }
 
-        protected virtual void PostUpdate()
+        protected virtual void PostUpdate(List<GameObject> gameObjectsCopy, GameSystemControll systemControll)
         {
-            additions.Clear();
         }
 
-        protected virtual Result ObjectUpdate(GameObjectUpdateInfo updateInfo)
+        protected virtual Result ObjectUpdate(List<GameObject> gameObjectsCopy, GameObjectUpdateInfo updateInfo)
         {
             try
             {
@@ -99,7 +104,7 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Externals
             }
         }
 
-        protected virtual Result Registration()
+        protected virtual Result Registration(List<GameObjectId> additions)
         {
             foreach (var objectId in additions)
             {
@@ -112,33 +117,83 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Externals
             return Result.Success;
         }
 
-        public ReactionEnd Update(GameObjectUpdateInfo updateInfo, GameObjectCollisionInfo collisionInfo)
+        private static bool IsAllRemoved(List<GameObject> gameObjectsCopy)
+        {
+            return gameObjectsCopy.TrueForAll(static obj => obj.State == GameObjectLifeTime.Removed);
+        }
+
+        public ReactionEnd Update(GameSystemControll systemControll, GameObjectUpdateInfo updateInfo, GameObjectCollisionInfo collisionInfo)
         {
             try
             {
-                PreUpdate();
+                additions.Clear();
 
-                var result = (this, updateInfo, collisionInfo).AsResult()
-                    .Then(arg =>
+                if (systemControll.IsExiting)
+                {
+                    try
                     {
-                        using var measurement = profiler_ObjectUpdate?.TimeMeasure() ?? default;
-                        var (@this, updateInfo, collisionInfo) = arg;
-                        return @this.ObjectUpdate(updateInfo).WithValue(arg);
-                    })
-                    .Then(arg =>
+                        PreUpdate(gameObjectsCopy, systemControll);
+                    }
+                    catch (Exception e)
                     {
-                        using var measurement = profiler_Collision?.TimeMeasure() ?? default;
-                        var (@this, updateInfo, collisionInfo) = arg;
-                        return @this.Collision(@this.gameObjectsCopy, collisionInfo).WithValue(arg);
-                    })
-                    .Then(arg =>
-                    {
-                        using var measurement = profiler_Registration?.TimeMeasure() ?? default;
-                        var (@this, updateInfo, collisionInfo) = arg;
-                        return @this.Registration();
-                    });
+                        return GetEnd(e);
+                    }
 
-                return GetEnd(result);
+                    // 終了コールバックは実行するが、衝突判定と生成要求の登録は行わない。
+                    return GetEnd(
+                        (@this: this, updateInfo, systemControll).AsResult()
+                        .Then(static arg =>
+                        {
+                            var @this = arg.@this;
+                            using var measurement = @this.profiler_ObjectUpdate?.TimeMeasure() ?? default;
+                            return @this.ObjectUpdate(@this.gameObjectsCopy, arg.updateInfo).WithValue(arg);
+                        })
+                        .IfSuccess(static arg =>
+                        {
+                            var @this = arg.@this;
+                            if (IsAllRemoved(@this.gameObjectsCopy))
+                            {
+                                arg.systemControll.CompleteExit();
+                            }
+                        })
+                        .WithoutValue
+                    );
+                }
+                else
+                {
+                    gameObjectStorage.GetObjectsSafe(gameObjectsCopy);
+
+                    try
+                    {
+                        PreUpdate(gameObjectsCopy, systemControll);
+                    }
+                    catch (Exception e)
+                    {
+                        return GetEnd(e);
+                    }
+
+                    return GetEnd(
+                        (@this: this, updateInfo, collisionInfo).AsResult()
+                        .Then(static arg =>
+                        {
+                            var @this = arg.@this;
+                            using var measurement = @this.profiler_ObjectUpdate?.TimeMeasure() ?? default;
+                            return @this.ObjectUpdate(@this.gameObjectsCopy, arg.updateInfo).WithValue(arg);
+                        })
+                        .Then(static arg =>
+                        {
+                            var @this = arg.@this;
+                            using var measurement = @this.profiler_Collision?.TimeMeasure() ?? default;
+                            return @this.Collision(@this.gameObjectsCopy, arg.collisionInfo).WithValue(arg);
+                        })
+                        .Then(static arg =>
+                        {
+                            var @this = arg.@this;
+                            using var measurement = @this.profiler_Registration?.TimeMeasure() ?? default;
+                            return @this.Registration(@this.additions);
+                        })
+                    );
+                }
             }
             catch (Exception e)
             {
@@ -146,13 +201,24 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Externals
             }
             finally
             {
-                PostUpdate();
+                try
+                {
+                    additions.Clear();
+                    PostUpdate(gameObjectsCopy, systemControll);
+                }
+                finally
+                {
+                    if (systemControll.IsExitCompleted)
+                    {
+                        gameObjectsCopy.Clear();
+                    }
+                }
             }
         }
 
         public abstract string SystemName { get; }
 
-        public abstract Result CreateInitObjects(IGameObjectStorage gameObjectStorage, GameSystemControll? systemControll);
+        public abstract Result CreateInitObjects(IGameObjectStorage gameObjectStorage, GameSystemControll systemControll);
 
         protected abstract Result Collision(List<GameObject> gameObjectsCopy, GameObjectCollisionInfo collisionInfo);
     }

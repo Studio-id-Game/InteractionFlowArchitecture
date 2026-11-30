@@ -119,6 +119,8 @@ ScopeHandler
 ```
 
 `SystemFlowHandler` を破棄すると、専用 `ScopeHandler` が破棄され、以後の実行は無効になります。
+実行中の処理の停止や完了待機は行わないため、呼び出し側で `ExecuteAsync` の完了を待ってから破棄してください。
+未完了の実行がある状態で破棄すると、`Trace.TraceWarning` で警告を出力しますが、スコープの破棄はそのまま実行します。
 一方で、親 `ScopeHandler` や、実行時に外部から渡された `IFlowContext` インスタンスは破棄しません。
 
 また、DI Scope の破棄によって破棄されるのは、その DI 実装が追跡している破棄可能なサービスです。

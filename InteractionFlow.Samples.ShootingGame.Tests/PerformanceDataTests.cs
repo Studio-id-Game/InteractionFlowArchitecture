@@ -51,7 +51,8 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
             Assert.True(snapshot.Frame.AverageTime >= TimeSpan.FromMilliseconds(10));
             // 通常更新とExit後の最終更新を、それぞれ1フレームとして計測する。
             Assert.Equal(2, snapshot.Frame.SampleCount);
-            Assert.Equal(snapshot.Frame.SampleCount, snapshot.Wait.SampleCount);
+            // 終了更新もFrameには含めるが、フレーム待機は通常更新だけで計測する。
+            Assert.Equal(1, snapshot.Wait.SampleCount);
             Assert.True(snapshot.Wait.TotalTime > TimeSpan.Zero);
             Assert.True(snapshot.Frame.TotalTime >= snapshot.Wait.TotalTime);
             // 手動配置した親と子に、GameInitが配置するPlayerとEnemyを加えた個体数。

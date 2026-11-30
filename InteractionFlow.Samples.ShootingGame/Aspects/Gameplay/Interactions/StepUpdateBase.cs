@@ -36,7 +36,11 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Interactions
 
             var interval = updateInfo.World.DeltaTime;
             var ct = context.Cancellation.GetToken();
-            var timer = systemControll.GameSystemTimer.UpdateWaitAsync(interval, ct);
+            // 終了中の更新は削除の後始末なので、フレーム待機とタイマーの進行を省く。
+            var isExiting = systemControll.IsExiting;
+            var timer = isExiting
+                ? ValueTask.CompletedTask
+                : systemControll.GameSystemTimer.UpdateWaitAsync(interval, ct);
 
             var end = reaction.Update(systemControll, updateInfo, collisionInfo);
             if (profiler_Objects is not null)
@@ -45,14 +49,17 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Interactions
                 count.Set(gameObjectStorage.GetCountSafe());
             }
 
-            try
+            if (!isExiting)
             {
-                using var wait = profiler_Wait?.TimeMeasure() ?? default;
-                if (!timer.IsCompleted)
-                    await timer;
-            }
-            catch (OperationCanceledException)
-            {
+                try
+                {
+                    using var wait = profiler_Wait?.TimeMeasure() ?? default;
+                    if (!timer.IsCompleted)
+                        await timer;
+                }
+                catch (OperationCanceledException)
+                {
+                }
             }
 
             return end;

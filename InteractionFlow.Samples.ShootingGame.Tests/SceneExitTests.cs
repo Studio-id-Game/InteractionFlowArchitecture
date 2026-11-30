@@ -143,7 +143,9 @@ namespace InteractionFlow.Samples.ShootingGame.Tests
                     new GameUpdate(exceptions, cancellation, reaction, storage, bag), new GameExit(exceptions, cancellation, reaction));
             var timer = new GameSystemTimer();
             var systemControll = new GameSystemControll(timer);
-            using var context = new FlowContext().With(world).With(new Controll()).With(systemControll);
+            // 通常なら10秒待つ設定でも、終了更新はフレーム間隔を待たずに完了する。
+            var exitWorld = new WorldData(world.Size, world.Pivot, 10f);
+            using var context = new FlowContext().With(exitWorld).With(new Controll()).With(systemControll);
             timer.Start();
             var run = flow.ExecuteAsync(context);
             try

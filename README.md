@@ -903,7 +903,7 @@ Interaction Flow Architecture の C# ライブラリでは、アーキテクチ�
 | [HelloDoor](./InteractionFlow.Samples.HelloDoor) | 最小の相互作用の流れを実装する | Context によって同じ操作への反応が変わること、Port / External / Interaction / System Flow の最小構成 |
 | [HelloDoor.Lock](./InteractionFlow.Samples.HelloDoor.Lock) | `HelloDoor` にロック状態と操作を追加する | 既存のInteractionとSystemFlowを再利用した、State・Commandの継承による状態と操作語彙の拡張 |
 | [Parrot](./InteractionFlow.Samples.Parrot) | 設定の異なる会話を共通フローで実行する | データとPort契約を先に設計する構成、入力方法と表示の差し替え、前回選択、時間制限 |
-| [Notepad.Core](./InteractionFlow.Samples.Notepad.Core) | 通常版・Secure版で共有するデータとフローを設計する | 刷新中。旧実装を削除し、プロジェクト定義を保持 |
+| [Notepad.Core](./InteractionFlow.Samples.Notepad.Core) | 通常版・Secure版で共有するデータとフローを定義する | データ・Port契約・Interaction・SystemFlowを実装。具体的なFunction実装は刷新中 |
 | [Notepad](./InteractionFlow.Samples.Notepad) | 共通設計に通常版のFunction実装を接続する | 刷新中。ProgramのMainは空 |
 | [Notepad.Secure](./InteractionFlow.Samples.Notepad.Secure) | 共通設計に認証・暗号化を伴うFunction実装を接続する | 刷新中。ProgramのMainは空 |
 | [Raylib Counter](./InteractionFlow.Samples.Raylib/README.md) | 小さなカウンターを描画する | フレーム単位の入力・描画とバックグラウンドの非同期フローの接続、停止と合流 |

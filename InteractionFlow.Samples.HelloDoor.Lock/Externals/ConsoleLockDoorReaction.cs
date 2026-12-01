@@ -1,4 +1,3 @@
-using InteractionFlow.Core.Entities;
 using InteractionFlow.Core.Entities.Contexts;
 using InteractionFlow.Core.Externals;
 using InteractionFlow.Samples.HelloDoor.Entities;
@@ -15,33 +14,16 @@ namespace InteractionFlow.Samples.HelloDoor.Lock.Externals
         {
         }
 
-        public ValueTask<ReactionEnd> ReactDoorAsync(IFlowContext context, DoorCommand command)
+        public ValueTask<ReactionEnd> ReactDoorAsync(DoorState state, DoorCommand command)
         {
-            try
-            {
-                var exception = ReactDoorValueAsync(context, command);
-                return ValueTask.FromResult(GetEnd(exception));
-            }
-            catch (RequiredContextValueNotFoundException exception)
-            {
-                return ValueTask.FromResult(GetEnd(exception));
-            }
-        }
+            if (state is not DoorLockState lockState)
+                throw new ArgumentException($"Lock対応の応答には {nameof(DoorLockState)} が必要です。", nameof(state));
+            if (command is not DoorLockCommand lockCommand)
+                throw new ArgumentException($"Lock対応の応答には {nameof(DoorLockCommand)} が必要です。", nameof(command));
 
-        private static Exception? ReactDoorValueAsync(IFlowContext context, DoorCommand command)
-        {
-            var door = context.GetRequired<DoorState>();
-
-            var doorLock = context.GetRequired<DoorLockState>();
-
-            // IDoorReaction の契約を保ったまま、context からコマンド値を取得
-            var lockCommandRef = context.GetRequired<RefEntry<DoorLockCommand>>();
-
-            var lockCommand = lockCommandRef.Value;
-            var message = doorLock.GetMessageAndUpdateState(door, command, lockCommand);
+            var message = lockState.ApplyCommand(lockCommand);
             Console.WriteLine(message);
-
-            return null;
+            return ValueTask.FromResult(GetEnd());
         }
     }
 }

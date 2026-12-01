@@ -1,10 +1,8 @@
 using InteractionFlow.Core.Entities.Contexts;
-using InteractionFlow.Samples.HelloDoor.Entities;
 using InteractionFlow.Samples.HelloDoor.ExternalPorts;
 using InteractionFlow.Samples.HelloDoor.Interactions;
 using InteractionFlow.Samples.HelloDoor.Lock.Entities;
 using InteractionFlow.Samples.HelloDoor.Lock.Externals;
-using InteractionFlow.Samples.HelloDoor.Lock.SystemFlows;
 using InteractionFlow.Samples.HelloDoor.SystemFlows;
 using InteractionFlow.Standard.Builders;
 using InteractionFlow.Standard.ConsoleSystem.Builders;
@@ -25,15 +23,13 @@ namespace InteractionFlow.Samples.HelloDoor.Lock
                 .Apply(ConsoleProfile.Default)
                 .UseFunction<IDoorOperation, ConsoleLockDoorOperation>()
                 .UseFunction<IDoorReaction, ConsoleLockDoorReaction>()
-                .UseInteraction<OperateDoor>()
-                .UseSystemFlow<DoorSystemFlow>(); // カスタムの LockDoorSystemFlow が内部で利用する
+                .UseInteraction<OperateDoor>();
 
             using var scope = builder.BuildScope();
-            using var flow = scope.BuildSystemFlow<LockDoorSystemFlow, IFlowContext>();
+            using var flow = scope.BuildSystemFlow<DoorSystemFlow, IFlowContext>();
 
             using var context = new FlowContext()
-                .With(new DoorState { IsOpen = false })
-                .With(new DoorLockState { IsLocked = true }); // Lock の状態を追加
+                .With(new DoorLockState { IsOpen = false, IsLocked = true });
 
             var end = await flow.ExecuteAsync(context);
 

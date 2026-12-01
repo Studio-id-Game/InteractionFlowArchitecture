@@ -11,11 +11,17 @@
 
 `HelloDoor` にロック状態と Lock / Unlock 操作を加えたサンプルです。
 
-- DI で Lock 対応の Operation / Reaction を登録し、既存の `Interaction` と `SystemFlow` を再利用します。
-- `DoorState`、`DoorLockState`、`RefEntry<DoorLockCommand>` を Context として構成することで、追加した文脈とその役割を構造的に確認できます。
-- Context は意味論的なオブジェクトとして統合・分離できます。System Flow 全体で共有する文脈は `Program` で構成し、相互作用だけで必要な一時的文脈は `FlowContext` として重ねて使い捨てられます。
+- DIでLock対応のOperation・Reactionを登録し、既存の`OperateDoor`と`DoorSystemFlow`を再利用します。
+- `DoorLockState`は`DoorState`を継承し、開閉・終了の状態にロック状態と規則を追加します。Programがこの一つの状態をContextへ登録します。
+- `DoorLockCommand`は`DoorCommand`を継承し、基本の操作にLock／Unlockの語彙を追加します。Operationが入力文字列をこのCommandへ変換し、戻り値として返します。
 
-この例では、既存の Operation の戻り値型を変えずに、Context を通じて操作の語彙を拡張しています。
+Interactionは基本型のStateをContextから取得し、Operationから受け取ったCommandとともにReactionへ渡します。
+Lock対応のReactionは、State・Commandがそれぞれ`DoorLockState`・`DoorLockCommand`であることを確認します。
+不一致の場合は、状態の更新や表示に先立って、必要な型と引数名を示す`ArgumentException`を送出します。
+
+状態の遷移規則は`DoorLockState.ApplyCommand`が担い、Reactionがその結果を表示します。
+FunctionへIFlowContextを渡したり、Commandを共有のStateへ一時保存したりする必要はありません。
+これは対象の状態と操作を型の継承で拡張する採用例であり、すべてのデータに継承を要求するものではありません。
 
 ---
 

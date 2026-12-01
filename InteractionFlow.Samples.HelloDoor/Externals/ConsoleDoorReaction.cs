@@ -13,27 +13,11 @@ namespace InteractionFlow.Samples.HelloDoor.Externals
         {
         }
 
-        public ValueTask<ReactionEnd> ReactDoorAsync(IFlowContext context, DoorCommand command)
+        public ValueTask<ReactionEnd> ReactDoorAsync(DoorState state, DoorCommand command)
         {
-            try
-            {
-                var exception = ReactDoorValueAsync(context, command);
-                return ValueTask.FromResult(GetEnd(exception));
-            }
-            catch (RequiredContextValueNotFoundException exception)
-            {
-                return ValueTask.FromResult(GetEnd(exception));
-            }
-        }
-
-        private static Exception? ReactDoorValueAsync(IFlowContext context, DoorCommand command)
-        {
-            var door = context.GetRequired<DoorState>();
-
-            var message = door.ApplyCommand(command);
+            var message = state.ApplyCommand(command);
             Console.WriteLine(message);
-
-            return null;
+            return ValueTask.FromResult(GetEnd());
         }
     }
 }

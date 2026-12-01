@@ -2,50 +2,36 @@ using InteractionFlow.Samples.HelloDoor.Entities;
 
 namespace InteractionFlow.Samples.HelloDoor.Lock.Entities
 {
-
-    public sealed class DoorLockState
+    public sealed class DoorLockState : DoorState
     {
         public bool IsLocked { get; set; } = true;
 
-        public string GetMessageAndUpdateState(DoorState door, DoorCommand command, DoorLockCommand lockCommand)
+        public override string ApplyCommand(DoorCommand command)
         {
-            if (IsLocked)
+            if (command is DoorLockCommand lockCommand)
             {
-                switch (lockCommand)
+                switch (lockCommand.LockAction)
                 {
-                    case DoorLockCommand.Lock:
-                        return "The door is already locked.";
+                    case DoorLockCommand.LockKind.Lock:
+                        if (IsLocked)
+                            return "The door is already locked.";
+                        IsLocked = true;
+                        return IsOpen ? "The door locked... but it's still open." : "The door locked.";
 
-                    case DoorLockCommand.Unlock:
+                    case DoorLockCommand.LockKind.Unlock:
+                        if (!IsLocked)
+                            return "The door is already unlocked.";
                         IsLocked = false;
                         return "The door unlocked.";
                 }
             }
-            else
-            {
-                switch (lockCommand)
-                {
-                    case DoorLockCommand.Lock:
-                        IsLocked = true;
-                        return door.IsOpen ?
-                            "The door locked... but it's still open." :
-                            "The door locked.";
 
-                    case DoorLockCommand.Unlock:
-                        return "The door is already unlocked.";
-                }
-            }
-
-            if (command == DoorCommand.Open && !door.IsOpen && IsLocked)
-            {
+            if (command.Action == DoorCommand.Kind.Open && !IsOpen && IsLocked)
                 return "The door is locked!";
-            }
-            else if (command != DoorCommand.Unknown)
-            {
-                return door.ApplyCommand(command);
-            }
 
-            return "Use Open, Close, Lock or Unlock.";
+            return command.Action == DoorCommand.Kind.Unknown
+                ? "Use Open, Close, Lock or Unlock."
+                : base.ApplyCommand(command);
         }
     }
 }

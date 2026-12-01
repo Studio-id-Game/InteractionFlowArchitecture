@@ -1,10 +1,15 @@
 namespace InteractionFlow.Samples.HelloDoor.Entities
 {
-    public enum DoorCommand
+    public class DoorCommand(DoorCommand.Kind action)
     {
-        Open,
-        Close,
-        Exit,
-        Unknown,
+        public enum Kind
+        {
+            Open,
+            Close,
+            Exit,
+            Unknown,
+        }
+
+        public Kind Action { get; } = action;
     }
 }

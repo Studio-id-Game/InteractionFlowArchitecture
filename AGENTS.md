@@ -57,6 +57,7 @@
 
 ## 実装の注意
 
+- 基本は1クラス1ファイルとし、独立したrecord・enum・interfaceも型名に対応するファイルへ置く。関連する子クラスは例外として同じファイルにまとめられる
 - `Core` から `Standard` や `Samples` への依存を作らない
 - `SystemFlow` と `Interaction` の責務を混ぜない
 - `ExternalPort` と `External` の境界を保つ

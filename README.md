@@ -112,7 +112,7 @@ Core に含まれる主な概念と契約は以下の通りです。
 
 ファイル・ディレクトリへの永続化は [FileSystem](./docs/api/FILESYSTEM.md)、形式変換の文字コードと Stream の契約は
 [SerializationSystem](./docs/api/SERIALIZATION.md) を参照してください。
-Notepadは[現行のConsole API](./docs/api/CONSOLE.md)の利用例です。Parrotは再構築中です。
+ParrotとNotepadは[現行のConsole API](./docs/api/CONSOLE.md)の利用例です。
 
 ## Analyzer
 - `InteractionFlow.Analyzers` は、Interaction Flow Architecture のルールを検査する Roslyn Analyzer です。
@@ -902,7 +902,7 @@ Interaction Flow Architecture の C# ライブラリでは、アーキテクチ�
 | --- | --- | --- |
 | [HelloDoor](./InteractionFlow.Samples.HelloDoor) | 最小の相互作用の流れを実装する | Context によって同じ操作への反応が変わること、Port / External / Interaction / System Flow の最小構成 |
 | [HelloDoor.Lock](./InteractionFlow.Samples.HelloDoor.Lock) | `HelloDoor` にロック状態と操作を追加する | 既存のInteractionとSystemFlowを再利用した、State・Commandの継承による状態と操作語彙の拡張 |
-| [Parrot](./InteractionFlow.Samples.Parrot) | 再構築中 | 会話プリセットと共通フローを実装・検証済み。Console接続は未実装 |
+| [Parrot](./InteractionFlow.Samples.Parrot) | 設定の異なる会話を共通フローで実行する | データとPort契約を先に設計する構成、入力方法と表示の差し替え、前回選択、時間制限 |
 | [Notepad.Core](./InteractionFlow.Samples.Notepad.Core) | Notepad のユーザー体験を実行環境から分離して定義する | Entity / Port / Interaction / System Flow の分割と、通常版・Secure 版で共有する中核設計 |
 | [Notepad](./InteractionFlow.Samples.Notepad) | `Notepad.Core` を通常の Console・ファイル保存で実行する | 新 Console Port、FilePersistence、テキスト Serializer を接続する構成 |
 | [Notepad.Secure](./InteractionFlow.Samples.Notepad.Secure) | 同じ中核設計へ安全なログインと保存処理を統合する | 共通 Flow を維持したログイン Operation・Serializer の差し替え、暗号化、鍵素材の寿命管理 |

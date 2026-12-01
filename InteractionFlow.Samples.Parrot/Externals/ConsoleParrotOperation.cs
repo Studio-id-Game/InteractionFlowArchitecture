@@ -1,0 +1,58 @@
+using InteractionFlow.Core.Entities.Contexts;
+using InteractionFlow.Core.Externals;
+using InteractionFlow.Samples.Parrot.Entities;
+using InteractionFlow.Samples.Parrot.ExternalPorts;
+using InteractionFlow.Standard.ConsoleSystem.ExternalPorts;
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace InteractionFlow.Samples.Parrot.Externals
+{
+    internal sealed class ConsoleParrotOperation(IConsoleLineInputPort input)
+        : Operation(input), IMenuOperation, IConversationOperation
+    {
+        public override void ForceResetMemoryState() { }
+
+        public async ValueTask<MenuChoice> ReadAsync(IReadOnlyList<ConversationPreset> presets, CancellationToken token)
+        {
+            var text = (await ReadLineAsync(token))?.Trim();
+            if (string.IsNullOrEmpty(text)) return new MenuChoice.Exit();
+            if (int.TryParse(text, out var index))
+            {
+                if (index >= 0 && index < presets.Count) return new MenuChoice.Start(presets[index]);
+                if (index == presets.Count) return new MenuChoice.RepeatLast();
+                return new MenuChoice.Unknown();
+            }
+            if (string.Equals(text, "RepeatLast", StringComparison.OrdinalIgnoreCase))
+                return new MenuChoice.RepeatLast();
+            foreach (var preset in presets)
+                if (string.Equals(text, preset.Name, StringComparison.OrdinalIgnoreCase))
+                    return new MenuChoice.Start(preset);
+            return new MenuChoice.Unknown();
+        }
+
+        public async ValueTask<ConversationInput> ReadAsync(ConversationInputSource source, CancellationToken token)
+        {
+            if (source == ConversationInputSource.Automatic)
+            {
+                await Task.Delay(500, token);
+                return new("I'm Auto Text to Parrot!");
+            }
+            if (source != ConversationInputSource.Manual)
+                throw new ArgumentOutOfRangeException(nameof(source));
+            var text = await ReadLineAsync(token);
+            return new(string.IsNullOrWhiteSpace(text) ? null : text);
+        }
+
+        private async ValueTask<string?> ReadLineAsync(CancellationToken token)
+        {
+            token.ThrowIfCancellationRequested();
+            // Standard's input contract takes IFlowContext. Only cancellation is needed here.
+            using var context = new FlowContext();
+            using var registration = token.Register(context.Cancellation.Cancel);
+            return await input.ReadLineAsync(context);
+        }
+    }
+}

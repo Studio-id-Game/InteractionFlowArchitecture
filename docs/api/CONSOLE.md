@@ -166,4 +166,5 @@ using var bindingScope = binding.Bind(context);
 Notepad系のサンプルは現行Console APIの利用例です。カーソル編集・矢印選択とパスワードのキー入力は
 [Notepad Core](../../InteractionFlow.Samples.Notepad.Core/README.md) と
 [Notepad Secure](../../InteractionFlow.Samples.Notepad.Secure/README.md) を参照してください。
-[Parrot](../../InteractionFlow.Samples.Parrot/README.md)は現在再構築中です。
+[Parrot](../../InteractionFlow.Samples.Parrot/README.md)は、行入力・色付き出力・Ctrl+Cを、
+明示的な値とCancellationTokenを受け取るアプリ側のPortへ接続する例です。

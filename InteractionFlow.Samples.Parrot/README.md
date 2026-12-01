@@ -9,9 +9,21 @@
 
 # Parrot
 
-[設計ガイド](../docs/guides/INTERACTIONFLOW_DESIGN_GUIDE.md)に沿って再構築中です。
-データ・Port契約・Interaction・SystemFlowを実装し、具体的な入出力を差し替えたテストで検証しています。
-Console実装とProgramはこれから接続するため、プロジェクトはライブラリ形式です。
+[設計ガイド](../docs/guides/INTERACTIONFLOW_DESIGN_GUIDE.md)に沿って、データ・Port契約・Interaction・SystemFlowを先に設計し、Consoleの具体実装を接続したサンプルです。
+会話の設定を変えながら、共通のフローを実行します。
+
+## 実行と操作
+
+```bash
+dotnet run --project InteractionFlow.Samples.Parrot
+```
+
+- メニューでは`0`〜`4`またはプリセット名を入力します。名前は大文字・小文字を区別しません。
+- `5`または`RepeatLast`で前回のプリセットを実行します。
+- 手動会話では一行ずつ入力します。空白だけの行またはEOFで会話を終えます。
+- メニューの空白だけの行・EOF・Ctrl+Cはアプリ終了、会話中のCtrl+Cはメニューへの復帰です。端末によっては、入力待ちのキャンセル後にEnterが必要です。
+- 自動会話は0.5秒ごとに発話します。`ParrotAutoAndKill`は10秒で会話を終えます。
+- 色付きモードはParrotのメッセージをCyanで表示します。色の適用と復元はStandardのConsole実装が担当します。
 
 ## 体験とフロー
 
@@ -42,7 +54,8 @@ Contextから必要な値を取得し、Portへは値とCancellationTokenを明�
 
 `ConversationPreset`は不変の設定です。`Conversation`は一回の会話の状態と応答の規則を持ち、
 `ParrotMessage`として表示内容と抽象的な表示設定を生成します。
-Consoleの色、文字送り、番号・名前・空入力などの入力表記は、具体的なFunctionの実装時に決めます。
+Consoleの色や、番号・名前・空入力などの入力表記は、具体的なFunctionで扱います。
+この実装では文字送りを行わず、一行単位で表示します。
 
 `RepeatLast`はプリセットではなく`MenuChoice`の一種です。
 `ParrotMenu`が選択時に前回のプリセットへ解決するため、会話フローは再実行かどうかを意識しません。
@@ -50,7 +63,7 @@ Consoleの色、文字送り、番号・名前・空入力などの入力表記�
 
 前回の選択はアプリの実行中だけ保持する一つの値です。
 Keyによる生成・取得・削除の管理は必要ないため、今回はStorageを設けません。
-Programが`ParrotMenu`を用意してContextへ登録し、各会話はSystemFlowが生成する想定です。
+Programが`ParrotMenu`を用意してContextへ登録し、各会話はSystemFlowが生成します。
 
 ## Port契約
 
@@ -68,6 +81,13 @@ Programが`ParrotMenu`を用意してContextへ登録し、各会話はSystemFlo
 CoreのSchedulerが実行の終了を待ってからメニューへ戻ります。
 通常会話はSchedulerを作りません。キャンセル通知自体が失敗した場合は、Schedulerの失敗を例外として伝播します。
 
+## Consoleへの接続
+
+`ConsoleParrotOperation`が選択・手動入力・自動入力を、`ConsoleParrotReaction`が状態変更と提示を担当します。
+Programで`ConsoleProfile.Default`と各Port実装を登録し、アプリ全体のContextにCtrl+Cを接続します。
+StandardのConsole Portが要求する`IFlowContext`は具体実装内で用意し、
+入力では渡されたCancellationTokenを接続します。アプリ側のPortには必要な値とCancellationTokenだけを渡します。
+
 ## 外部環境から独立した検証
 
 ```bash
@@ -76,6 +96,7 @@ dotnet test InteractionFlow.Samples.Parrot.Tests
 
 プリセットごとの設定の受け渡し、応答の規則、前回選択、会話状態の寿命、
 失敗時の進行停止、時間制限時の入力終了と次の会話への復帰を検証しています。
+Console接続は、入力表記の解釈、キャンセルの受け渡し、出力完了までのContext保持、色指定も検証します。
 
 ## 旧実装の参照
 

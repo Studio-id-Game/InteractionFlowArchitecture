@@ -34,8 +34,7 @@ dotnet run --project InteractionFlow.Samples.Parrot
 | SystemFlow | 責務 |
 | --- | --- |
 | `ParrotApplication` | メニューと会話の実行を組み合わせ、継続・終了を判断する |
-| `ConversationFlow` | 開始の応答と、一往復のInteractionを反復する |
-| `TimedConversationFlow` | 共通の会話フローに時間制限を付け、終了を待つ |
+| `ConversationFlow` | 開始の応答と、一往復のInteractionを反復し、設定に応じた時間制限を管理する |
 
 Interactionは`SelectConversation`、`BeginConversation`、`ExchangeMessage`に分けています。
 Contextから必要な値を取得し、Portへは値とCancellationTokenを明示的に渡します。
@@ -57,8 +56,10 @@ Contextから必要な値を取得し、Portへは値とCancellationTokenを明�
 Consoleの色や、番号・名前・空入力などの入力表記は、具体的なFunctionで扱います。
 この実装では文字送りを行わず、一行単位で表示します。
 
-`RepeatLast`はプリセットではなく`MenuChoice`の一種です。
-`ParrotMenu`が選択時に前回のプリセットへ解決するため、会話フローは再実行かどうかを意識しません。
+`ParrotMenu.RepeatLast`はプリセットではなく、メニュー内部の`ParrotMenu.Choice`の一種です。
+各選択は自身の`Apply`でメニューのprivateな状態を更新し、案内を生成します。
+`RepeatLast`自身が前回のプリセットへ解決するため、会話フローは再実行かどうかを意識しません。
+選択ごとの処理を追加しても、共通の型分岐を変更する必要はありません。
 再実行でも新しい`Conversation`を作り、以前の終了状態を持ち越しません。
 
 前回の選択はアプリの実行中だけ保持する一つの値です。
@@ -67,16 +68,18 @@ Programが`ParrotMenu`を用意してContextへ登録し、各会話はSystemFlo
 
 ## Port契約
 
-- `IMenuOperation`：プリセットの一覧を受け取り、選択・再実行・終了・未知の入力を返す。
-- `IMenuReaction`：選択肢を提示し、`ParrotMenu.Apply`による状態変更と案内を提示する。
-- `IConversationOperation`：指定された入力方法で、発話または会話終了を受け取る。
-- `IConversationReaction`：挨拶を提示し、`Conversation.Respond`による状態変更と応答を提示する。
+- `IMenuOperation.ReadMenuChoiceAsync`：プリセットの一覧を受け取り、選択・再実行・終了・未知の入力を返す。
+- `IMenuReaction.ShowMenuAsync`：選択肢を提示する。
+- `IMenuReaction.ApplyMenuChoiceAndShowResultAsync`：選択の`Apply`による状態変更と、その結果の案内を提示する。
+- `IConversationOperation.ReadConversationInputAsync`：指定された入力方法で、発話または会話終了を受け取る。
+- `IConversationReaction.ShowConversationGreetingAsync`：会話の挨拶を提示する。
+- `IConversationReaction.ApplyConversationInputAndShowResponseAsync`：`Conversation.Respond`で入力を状態へ反映し、応答を提示する。
 
 各Reactionの完了は、要求された提示処理が完了したことを表します。
 失敗したReactionの終了結果はそのまま返し、後続の入力・応答へ進みません。
 入力・出力の実装はCancellationTokenに協調し、返却後に処理や状態更新を残さない契約です。
 
-通常の終了はデータとフローで表します。時間制限の予約は`TimedConversationFlow`だけが所有します。
+通常の終了はデータとフローで表します。時間制限の予約は`ConversationFlow`が設定に応じて所有します。
 期限到達時は進行中のInteractionがキャンセル処理で会話を終了状態にし、
 CoreのSchedulerが実行の終了を待ってからメニューへ戻ります。
 通常会話はSchedulerを作りません。キャンセル通知自体が失敗した場合は、Schedulerの失敗を例外として伝播します。

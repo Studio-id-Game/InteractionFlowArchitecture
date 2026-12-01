@@ -25,8 +25,8 @@ namespace InteractionFlow.Samples.Parrot.Interactions
         {
             var conversation = context.GetRequired<Conversation>();
             var token = context.Cancellation.GetToken();
-            var input = await operation.ReadAsync(conversation.Preset.InputSource, token);
-            return await reaction.RespondAsync(conversation, input, token);
+            var input = await operation.ReadConversationInputAsync(conversation.Preset.InputSource, token);
+            return await reaction.ApplyConversationInputAndShowResponseAsync(conversation, input, token);
         }
     }
 }

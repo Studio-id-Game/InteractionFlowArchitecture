@@ -27,8 +27,7 @@ namespace InteractionFlow.Samples.Parrot
                 .UseInteraction<SelectConversation>()
                 .UseInteraction<BeginConversation>()
                 .UseInteraction<ExchangeMessage>()
-                .UseSystemFlow<ConversationFlow>()
-                .UseSystemFlow<TimedConversationFlow>();
+                .UseSystemFlow<ConversationFlow>();
 
             using var scope = builder.BuildScope();
             using var application = scope.BuildSystemFlow<ParrotApplication, IFlowContext>();

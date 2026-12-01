@@ -7,11 +7,10 @@ using System.Threading.Tasks;
 namespace InteractionFlow.Samples.Parrot.SystemFlows
 {
     /// <summary>メニューと会話を反復し、会話ごとの状態の生成と寿命を管理します。</summary>
-    internal sealed class ParrotApplication(SelectConversation select, ConversationFlow conversationFlow,
-        TimedConversationFlow timedConversationFlow)
-        : SystemFlow<IFlowContext>(select, conversationFlow, timedConversationFlow)
+    internal sealed class ParrotApplication(SelectConversation select, ConversationFlow conversationFlow)
+        : SystemFlow<IFlowContext>(select, conversationFlow)
     {
-        /// <summary>選択ごとに新しい会話を作り、時間制限の有無に応じたフローを実行します。終了要求または失敗でアプリを終えます。</summary>
+        /// <summary>選択ごとに新しい会話を作り、共通の会話フローを実行します。終了要求または失敗でアプリを終えます。</summary>
         protected override async Task<InteractionEnd> ExecuteCoreAsync(IFlowContext context)
         {
             var menu = context.GetRequired<ParrotMenu>();
@@ -22,9 +21,7 @@ namespace InteractionFlow.Samples.Parrot.SystemFlows
                 if (menu.SelectedPreset is not { } preset) continue;
 
                 using var conversationContext = new FlowContext(context).With(new Conversation(preset));
-                end = preset.TimeLimit.HasValue
-                    ? await timedConversationFlow.ExecuteAsync(conversationContext)
-                    : await conversationFlow.ExecuteAsync(conversationContext);
+                end = await conversationFlow.ExecuteAsync(conversationContext);
                 if (end.HasException) return end;
             }
         }

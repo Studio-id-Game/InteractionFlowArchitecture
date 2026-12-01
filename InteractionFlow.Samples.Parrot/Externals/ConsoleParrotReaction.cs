@@ -19,7 +19,7 @@ namespace InteractionFlow.Samples.Parrot.Externals
         public override void ForceResetMemoryState() { }
 
         /// <summary>プリセットと再実行の選択肢、操作方法を表示します。</summary>
-        public async ValueTask<ReactionEnd> ShowAsync(ParrotMenu menu, CancellationToken token)
+        public async ValueTask<ReactionEnd> ShowMenuAsync(ParrotMenu menu, CancellationToken token)
         {
             var text = new StringBuilder("\n# Parrot conversations\n");
             for (var index = 0; index < menu.Presets.Count; index++)
@@ -32,15 +32,15 @@ namespace InteractionFlow.Samples.Parrot.Externals
         }
 
         /// <summary>メニューへ選択を適用し、結果の案内を表示します。</summary>
-        public async ValueTask<ReactionEnd> SelectAsync(ParrotMenu menu, MenuChoice choice, CancellationToken token)
+        public async ValueTask<ReactionEnd> ApplyMenuChoiceAndShowResultAsync(ParrotMenu menu, ParrotMenu.Choice choice, CancellationToken token)
         {
             token.ThrowIfCancellationRequested();
             using var context = new FlowContext();
-            return await WriteAsync(context, menu.Apply(choice), true, default, token);
+            return await WriteAsync(context, choice.Apply(menu), true, default, token);
         }
 
         /// <summary>挨拶を表示し、成功した場合は入力のプロンプトを表示します。</summary>
-        public async ValueTask<ReactionEnd> GreetAsync(ParrotMessage greeting, CancellationToken token)
+        public async ValueTask<ReactionEnd> ShowConversationGreetingAsync(ParrotMessage greeting, CancellationToken token)
         {
             using var context = new FlowContext();
             var end = await WriteAsync(context, greeting.Text, true, ToConsoleStyle(greeting.Style), token);
@@ -49,7 +49,7 @@ namespace InteractionFlow.Samples.Parrot.Externals
         }
 
         /// <summary>入力を会話へ反映して応答を表示し、会話が続く場合は次の入力を案内します。出力失敗時は後続へ進みません。</summary>
-        public async ValueTask<ReactionEnd> RespondAsync(Conversation conversation, ConversationInput input, CancellationToken token)
+        public async ValueTask<ReactionEnd> ApplyConversationInputAndShowResponseAsync(Conversation conversation, ConversationInput input, CancellationToken token)
         {
             token.ThrowIfCancellationRequested();
             var message = conversation.Respond(input);

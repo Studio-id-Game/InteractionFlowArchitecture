@@ -9,6 +9,6 @@ namespace InteractionFlow.Samples.Parrot.ExternalPorts
     internal interface IConversationOperation : IOperationPort
     {
         /// <summary>指定された方法で発話または会話終了を取得します。キャンセル時も開始した処理の終了を待って戻ります。</summary>
-        ValueTask<ConversationInput> ReadAsync(ConversationInputSource source, CancellationToken cancellationToken);
+        ValueTask<ConversationInput> ReadConversationInputAsync(ConversationInputSource source, CancellationToken cancellationToken);
     }
 }

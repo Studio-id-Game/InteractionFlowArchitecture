@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 
 namespace InteractionFlow.Samples.Parrot.Entities
@@ -15,26 +14,56 @@ namespace InteractionFlow.Samples.Parrot.Entities
         /// <summary>アプリの終了が要求されたかどうかを取得します。</summary>
         public bool ExitRequested { get; private set; }
 
-        /// <summary>選択を状態へ反映し、その結果を案内するメッセージを返します。前回選択の再実行もここで解決します。</summary>
-        public string Apply(MenuChoice choice)
+        /// <summary>入力表記から独立した選択と、その選択をメニューへ反映する処理を定義します。</summary>
+        public abstract record Choice
         {
-            SelectedPreset = null;
-            switch (choice)
+            /// <summary>選択をメニューの状態へ反映し、結果を案内するメッセージを返します。</summary>
+            public abstract string Apply(ParrotMenu menu);
+        }
+
+        /// <summary>指定されたプリセットで新しい会話を開始する選択です。</summary>
+        public sealed record Start(ConversationPreset Preset) : Choice
+        {
+            /// <summary>今回と前回の選択を指定のプリセットに更新し、開始の案内を返します。</summary>
+            public override string Apply(ParrotMenu menu)
             {
-                case MenuChoice.Start start:
-                    SelectedPreset = PreviousPreset = start.Preset;
-                    return $"Conversation selected: {SelectedPreset.Name}";
-                case MenuChoice.RepeatLast:
-                    SelectedPreset = PreviousPreset;
-                    return SelectedPreset is null ? "No previous conversation yet."
-                        : $"Conversation selected: {SelectedPreset.Name}";
-                case MenuChoice.Exit:
-                    RequestExit();
-                    return "The parrot waves goodbye!";
-                case MenuChoice.Unknown:
-                    return "That perch doesn't exist. Choose a conversation.";
-                default:
-                    throw new ArgumentException("Unknown menu choice.", nameof(choice));
+                menu.SelectedPreset = menu.PreviousPreset = Preset;
+                return $"Conversation selected: {Preset.Name}";
+            }
+        }
+
+        /// <summary>前回選択したプリセットで新しい会話を開始する選択です。</summary>
+        public sealed record RepeatLast : Choice
+        {
+            /// <summary>前回のプリセットを今回の選択に設定し、履歴の有無に応じた案内を返します。</summary>
+            public override string Apply(ParrotMenu menu)
+            {
+                menu.SelectedPreset = menu.PreviousPreset;
+                return menu.SelectedPreset is null ? "No previous conversation yet."
+                    : $"Conversation selected: {menu.SelectedPreset.Name}";
+            }
+        }
+
+        /// <summary>アプリの終了を要求する選択です。</summary>
+        public sealed record Exit : Choice
+        {
+            /// <summary>今回の選択を解除してアプリの終了を要求し、終了の案内を返します。</summary>
+            public override string Apply(ParrotMenu menu)
+            {
+                menu.SelectedPreset = null;
+                menu.RequestExit();
+                return "The parrot waves goodbye!";
+            }
+        }
+
+        /// <summary>有効な選択として解釈できなかった入力です。</summary>
+        public sealed record Unknown : Choice
+        {
+            /// <summary>今回の選択を解除し、選び直しの案内を返します。前回の選択は保持します。</summary>
+            public override string Apply(ParrotMenu menu)
+            {
+                menu.SelectedPreset = null;
+                return "That perch doesn't exist. Choose a conversation.";
             }
         }
 

@@ -10,8 +10,8 @@ namespace InteractionFlow.Samples.Parrot.ExternalPorts
     internal interface IMenuReaction : IReactionPort
     {
         /// <summary>選択肢の提示を完了し、その結果を返します。</summary>
-        ValueTask<ReactionEnd> ShowAsync(ParrotMenu menu, CancellationToken cancellationToken);
-        /// <summary>ParrotMenu.Applyで選択を状態へ反映し、結果の案内を完了します。</summary>
-        ValueTask<ReactionEnd> SelectAsync(ParrotMenu menu, MenuChoice choice, CancellationToken cancellationToken);
+        ValueTask<ReactionEnd> ShowMenuAsync(ParrotMenu menu, CancellationToken cancellationToken);
+        /// <summary>選択自身のApplyでメニューの状態へ反映し、結果の案内を完了します。</summary>
+        ValueTask<ReactionEnd> ApplyMenuChoiceAndShowResultAsync(ParrotMenu menu, ParrotMenu.Choice choice, CancellationToken cancellationToken);
     }
 }

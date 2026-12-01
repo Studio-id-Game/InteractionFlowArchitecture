@@ -22,9 +22,9 @@ namespace InteractionFlow.Samples.Parrot.Tests
         public async Task MenuAcceptsIndicesAndNames(string text, int index)
         {
             var input = new LineInput(text);
-            var choice = await new ConsoleParrotOperation(input).ReadAsync(ConversationPresets.All,
+            var choice = await new ConsoleParrotOperation(input).ReadMenuChoiceAsync(ConversationPresets.All,
                 TestContext.Current.CancellationToken);
-            Assert.Same(ConversationPresets.All[index], Assert.IsType<MenuChoice.Start>(choice).Preset);
+            Assert.Same(ConversationPresets.All[index], Assert.IsType<ParrotMenu.Start>(choice).Preset);
         }
 
         [Theory]
@@ -32,9 +32,9 @@ namespace InteractionFlow.Samples.Parrot.Tests
         [InlineData(" repeatlast ")]
         public async Task RepeatLastIsAChoiceRatherThanAPreset(string text)
         {
-            var choice = await new ConsoleParrotOperation(new LineInput(text)).ReadAsync(
+            var choice = await new ConsoleParrotOperation(new LineInput(text)).ReadMenuChoiceAsync(
                 ConversationPresets.All, TestContext.Current.CancellationToken);
-            Assert.IsType<MenuChoice.RepeatLast>(choice);
+            Assert.IsType<ParrotMenu.RepeatLast>(choice);
         }
 
         [Theory]
@@ -43,9 +43,9 @@ namespace InteractionFlow.Samples.Parrot.Tests
         [InlineData("   ")]
         public async Task EmptyMenuInputAndEofRequestExit(string? text)
         {
-            var choice = await new ConsoleParrotOperation(new LineInput(text)).ReadAsync(
+            var choice = await new ConsoleParrotOperation(new LineInput(text)).ReadMenuChoiceAsync(
                 ConversationPresets.All, TestContext.Current.CancellationToken);
-            Assert.IsType<MenuChoice.Exit>(choice);
+            Assert.IsType<ParrotMenu.Exit>(choice);
         }
 
         [Theory]
@@ -54,9 +54,9 @@ namespace InteractionFlow.Samples.Parrot.Tests
         [InlineData("unknown")]
         public async Task InvalidMenuInputRemainsAnUnknownChoice(string text)
         {
-            var choice = await new ConsoleParrotOperation(new LineInput(text)).ReadAsync(
+            var choice = await new ConsoleParrotOperation(new LineInput(text)).ReadMenuChoiceAsync(
                 ConversationPresets.All, TestContext.Current.CancellationToken);
-            Assert.IsType<MenuChoice.Unknown>(choice);
+            Assert.IsType<ParrotMenu.Unknown>(choice);
         }
 
         [Theory]
@@ -66,7 +66,7 @@ namespace InteractionFlow.Samples.Parrot.Tests
         [InlineData(" hello ", " hello ")]
         public async Task ManualConversationInputPreservesWordsAndMapsBlankOrEofToFinish(string? text, string? expected)
         {
-            var value = await new ConsoleParrotOperation(new LineInput(text)).ReadAsync(
+            var value = await new ConsoleParrotOperation(new LineInput(text)).ReadConversationInputAsync(
                 ConversationInputSource.Manual, TestContext.Current.CancellationToken);
             Assert.Equal(expected, value.Text);
         }
@@ -76,7 +76,7 @@ namespace InteractionFlow.Samples.Parrot.Tests
         {
             var input = new LineInput(null) { Block = true };
             using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
-            var task = new ConsoleParrotOperation(input).ReadAsync(ConversationInputSource.Manual, cancellation.Token).AsTask();
+            var task = new ConsoleParrotOperation(input).ReadConversationInputAsync(ConversationInputSource.Manual, cancellation.Token).AsTask();
             await input.Started.Task.WaitAsync(TimeSpan.FromSeconds(3), TestContext.Current.CancellationToken);
             cancellation.Cancel();
             await Assert.ThrowsAnyAsync<OperationCanceledException>(() => task);
@@ -88,7 +88,7 @@ namespace InteractionFlow.Samples.Parrot.Tests
         {
             var input = new LineInput(null);
             using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
-            var task = new ConsoleParrotOperation(input).ReadAsync(ConversationInputSource.Automatic, cancellation.Token).AsTask();
+            var task = new ConsoleParrotOperation(input).ReadConversationInputAsync(ConversationInputSource.Automatic, cancellation.Token).AsTask();
             cancellation.Cancel();
             await Assert.ThrowsAnyAsync<OperationCanceledException>(() => task);
             Assert.Equal(0, input.Reads);
@@ -103,8 +103,8 @@ namespace InteractionFlow.Samples.Parrot.Tests
             var reaction = new ConsoleParrotReaction(output);
             var menu = new ParrotMenu(ConversationPresets.All);
             var end = selecting
-                ? await reaction.SelectAsync(menu, new MenuChoice.Unknown(), TestContext.Current.CancellationToken)
-                : await reaction.ShowAsync(menu, TestContext.Current.CancellationToken);
+                ? await reaction.ApplyMenuChoiceAndShowResultAsync(menu, new ParrotMenu.Unknown(), TestContext.Current.CancellationToken)
+                : await reaction.ShowMenuAsync(menu, TestContext.Current.CancellationToken);
             Assert.False(end.HasException, end.Exception?.ToString());
             Assert.Single(output.Writes);
         }
@@ -115,12 +115,12 @@ namespace InteractionFlow.Samples.Parrot.Tests
             var output = new Output();
             var reaction = new ConsoleParrotReaction(output);
             var conversation = new Conversation(ConversationPresets.Colorful);
-            var end = await reaction.GreetAsync(conversation.Greeting, TestContext.Current.CancellationToken);
+            var end = await reaction.ShowConversationGreetingAsync(conversation.Greeting, TestContext.Current.CancellationToken);
             Assert.False(end.HasException);
             Assert.Equal(ConsoleColor.Cyan, output.Writes[0].Style.Foreground);
             Assert.Null(output.Writes[1].Style.Foreground);
             output.Writes.Clear();
-            end = await reaction.RespondAsync(conversation, new(null), TestContext.Current.CancellationToken);
+            end = await reaction.ApplyConversationInputAndShowResponseAsync(conversation, new(null), TestContext.Current.CancellationToken);
             Assert.False(end.HasException);
             Assert.True(conversation.IsFinished);
             Assert.Single(output.Writes);
@@ -132,7 +132,7 @@ namespace InteractionFlow.Samples.Parrot.Tests
         {
             var failure = new InvalidOperationException("output");
             var output = new Output { Failure = failure };
-            var end = await new ConsoleParrotReaction(output).RespondAsync(
+            var end = await new ConsoleParrotReaction(output).ApplyConversationInputAndShowResponseAsync(
                 new Conversation(ConversationPresets.Automatic), new("hello"), TestContext.Current.CancellationToken);
             Assert.Same(failure, end.Exception);
             Assert.Equal("hello", Assert.Single(output.Writes).Text);
@@ -144,7 +144,7 @@ namespace InteractionFlow.Samples.Parrot.Tests
             using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
             var output = new Output { AfterWrite = cancellation.Cancel };
             await Assert.ThrowsAnyAsync<OperationCanceledException>(() => new ConsoleParrotReaction(output)
-                .GreetAsync(new("hello", ResponseStyle.Normal), cancellation.Token).AsTask());
+                .ShowConversationGreetingAsync(new("hello", ResponseStyle.Normal), cancellation.Token).AsTask());
             Assert.Single(output.Writes);
         }
 

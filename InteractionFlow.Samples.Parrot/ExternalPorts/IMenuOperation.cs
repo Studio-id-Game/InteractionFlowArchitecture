@@ -10,6 +10,6 @@ namespace InteractionFlow.Samples.Parrot.ExternalPorts
     internal interface IMenuOperation : IOperationPort
     {
         /// <summary>提示されたプリセットに対する選択を取得します。キャンセル時も開始した処理の終了を待って戻ります。</summary>
-        ValueTask<MenuChoice> ReadAsync(IReadOnlyList<ConversationPreset> presets, CancellationToken cancellationToken);
+        ValueTask<ParrotMenu.Choice> ReadMenuChoiceAsync(IReadOnlyList<ConversationPreset> presets, CancellationToken cancellationToken);
     }
 }

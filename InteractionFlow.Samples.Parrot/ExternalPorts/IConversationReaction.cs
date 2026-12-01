@@ -10,8 +10,8 @@ namespace InteractionFlow.Samples.Parrot.ExternalPorts
     internal interface IConversationReaction : IReactionPort
     {
         /// <summary>挨拶の提示を完了し、その結果を返します。</summary>
-        ValueTask<ReactionEnd> GreetAsync(ParrotMessage greeting, CancellationToken cancellationToken);
+        ValueTask<ReactionEnd> ShowConversationGreetingAsync(ParrotMessage greeting, CancellationToken cancellationToken);
         /// <summary>Conversation.Respondで入力を状態へ反映し、生成されたメッセージの提示を完了します。</summary>
-        ValueTask<ReactionEnd> RespondAsync(Conversation conversation, ConversationInput input, CancellationToken cancellationToken);
+        ValueTask<ReactionEnd> ApplyConversationInputAndShowResponseAsync(Conversation conversation, ConversationInput input, CancellationToken cancellationToken);
     }
 }

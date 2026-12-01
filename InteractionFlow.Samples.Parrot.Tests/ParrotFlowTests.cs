@@ -26,7 +26,7 @@ namespace InteractionFlow.Samples.Parrot.Tests
         public async Task PresetsUseTheSameConversationAndPassTheirInputAndPresentationSettings(int index)
         {
             var preset = ConversationPresets.All[index];
-            var input = new Input([new MenuChoice.Start(preset), new MenuChoice.Exit()],
+            var input = new Input([new ParrotMenu.Start(preset), new ParrotMenu.Exit()],
                 [new("hello"), new(null)]);
             var output = new Output();
             var application = CreateApplication(input, output, new Cancellation());
@@ -48,8 +48,8 @@ namespace InteractionFlow.Samples.Parrot.Tests
         public async Task InvalidAndMissingPreviousChoicesReturnToTheMenuAndRepeatStartsAFreshConversation()
         {
             var preset = ConversationPresets.CustomGreeting;
-            var input = new Input([new MenuChoice.RepeatLast(), new MenuChoice.Unknown(),
-                new MenuChoice.Start(preset), new MenuChoice.RepeatLast(), new MenuChoice.Exit()],
+            var input = new Input([new ParrotMenu.RepeatLast(), new ParrotMenu.Unknown(),
+                new ParrotMenu.Start(preset), new ParrotMenu.RepeatLast(), new ParrotMenu.Exit()],
                 [new(null), new(null)]);
             var output = new Output();
             var menu = new ParrotMenu(ConversationPresets.All);
@@ -97,7 +97,7 @@ namespace InteractionFlow.Samples.Parrot.Tests
         public async Task ResponseFailureStopsWithoutStartingAnotherTurnOrReturningToTheMenu()
         {
             var failure = new InvalidOperationException("response output");
-            var input = new Input([new MenuChoice.Start(ConversationPresets.Normal)], [new("hello")]);
+            var input = new Input([new ParrotMenu.Start(ConversationPresets.Normal)], [new("hello")]);
             var output = new Output { ResponseFailure = failure };
             using var context = new FlowContext().With(new ParrotMenu(ConversationPresets.All));
 
@@ -112,8 +112,8 @@ namespace InteractionFlow.Samples.Parrot.Tests
         public async Task TimeLimitFinishesThePendingInputAndAllowsTheNextConversation()
         {
             var timed = ConversationPresets.TimedAutomatic with { TimeLimit = TimeSpan.FromMilliseconds(10) };
-            var input = new Input([new MenuChoice.Start(timed), new MenuChoice.Start(ConversationPresets.Normal),
-                new MenuChoice.Exit()], [new(null)]) { BlockAutomaticInput = true };
+            var input = new Input([new ParrotMenu.Start(timed), new ParrotMenu.Start(ConversationPresets.Normal),
+                new ParrotMenu.Exit()], [new(null)]) { BlockAutomaticInput = true };
             var output = new Output();
             var cancellation = new Cancellation();
             var menu = new ParrotMenu(ConversationPresets.All);
@@ -137,7 +137,7 @@ namespace InteractionFlow.Samples.Parrot.Tests
         public async Task InvalidTimeLimitIsRejectedBeforeStartingConversation(double milliseconds)
         {
             var preset = ConversationPresets.TimedAutomatic with { TimeLimit = TimeSpan.FromMilliseconds(milliseconds) };
-            var input = new Input([new MenuChoice.Start(preset)], []);
+            var input = new Input([new ParrotMenu.Start(preset)], []);
             var output = new Output();
             using var context = new FlowContext().With(new ParrotMenu(ConversationPresets.All));
 
@@ -154,13 +154,13 @@ namespace InteractionFlow.Samples.Parrot.Tests
             var select = new SelectConversation(input, output, exception, cancellation);
             var conversation = new ConversationFlow(new BeginConversation(output, exception, cancellation),
                 new ExchangeMessage(input, output, exception, cancellation));
-            return new(select, conversation, new TimedConversationFlow(conversation));
+            return new(select, conversation);
         }
 
-        private sealed class Input(IEnumerable<MenuChoice> choices, IEnumerable<ConversationInput> messages)
+        private sealed class Input(IEnumerable<ParrotMenu.Choice> choices, IEnumerable<ConversationInput> messages)
             : Operation, IMenuOperation, IConversationOperation
         {
-            private readonly Queue<MenuChoice> choices = new(choices);
+            private readonly Queue<ParrotMenu.Choice> choices = new(choices);
             private readonly Queue<ConversationInput> messages = new(messages);
             public List<ConversationInputSource> Sources { get; } = [];
             public int MenuReads { get; private set; }
@@ -169,14 +169,14 @@ namespace InteractionFlow.Samples.Parrot.Tests
             public int CompletedAutomaticReads { get; private set; }
             public override void ForceResetMemoryState() { }
 
-            public ValueTask<MenuChoice> ReadAsync(IReadOnlyList<ConversationPreset> presets, CancellationToken token)
+            public ValueTask<ParrotMenu.Choice> ReadMenuChoiceAsync(IReadOnlyList<ConversationPreset> presets, CancellationToken token)
             {
                 token.ThrowIfCancellationRequested();
                 MenuReads++;
                 return new(choices.Dequeue());
             }
 
-            public async ValueTask<ConversationInput> ReadAsync(ConversationInputSource source, CancellationToken token)
+            public async ValueTask<ConversationInput> ReadConversationInputAsync(ConversationInputSource source, CancellationToken token)
             {
                 Sources.Add(source);
                 if (!BlockAutomaticInput || source != ConversationInputSource.Automatic)
@@ -201,22 +201,22 @@ namespace InteractionFlow.Samples.Parrot.Tests
             public Exception? ResponseFailure { get; init; }
             public override void ForceResetMemoryState() { }
 
-            public ValueTask<ReactionEnd> ShowAsync(ParrotMenu menu, CancellationToken token)
+            public ValueTask<ReactionEnd> ShowMenuAsync(ParrotMenu menu, CancellationToken token)
             {
                 MenuShows++;
                 return new(GetEnd(ShowFailure));
             }
-            public ValueTask<ReactionEnd> SelectAsync(ParrotMenu menu, MenuChoice choice, CancellationToken token)
+            public ValueTask<ReactionEnd> ApplyMenuChoiceAndShowResultAsync(ParrotMenu menu, ParrotMenu.Choice choice, CancellationToken token)
             {
-                MenuMessages.Add(menu.Apply(choice));
+                MenuMessages.Add(choice.Apply(menu));
                 return new(GetEnd());
             }
-            public ValueTask<ReactionEnd> GreetAsync(ParrotMessage greeting, CancellationToken token)
+            public ValueTask<ReactionEnd> ShowConversationGreetingAsync(ParrotMessage greeting, CancellationToken token)
             {
                 Messages.Add(greeting);
                 return new(GetEnd());
             }
-            public ValueTask<ReactionEnd> RespondAsync(Conversation conversation, ConversationInput input, CancellationToken token)
+            public ValueTask<ReactionEnd> ApplyConversationInputAndShowResponseAsync(Conversation conversation, ConversationInput input, CancellationToken token)
             {
                 Conversations.Add(conversation);
                 Messages.Add(conversation.Respond(input));

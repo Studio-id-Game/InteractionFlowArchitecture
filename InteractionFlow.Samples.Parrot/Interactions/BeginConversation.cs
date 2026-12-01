@@ -24,7 +24,7 @@ namespace InteractionFlow.Samples.Parrot.Interactions
         protected override ValueTask<ReactionEnd> ExecuteCoreAsync(IFlowContext context)
         {
             var conversation = context.GetRequired<Conversation>();
-            return reaction.GreetAsync(conversation.Greeting, context.Cancellation.GetToken());
+            return reaction.ShowConversationGreetingAsync(conversation.Greeting, context.Cancellation.GetToken());
         }
     }
 }

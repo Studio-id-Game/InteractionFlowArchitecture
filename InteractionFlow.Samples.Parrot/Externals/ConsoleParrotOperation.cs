@@ -18,26 +18,26 @@ namespace InteractionFlow.Samples.Parrot.Externals
         public override void ForceResetMemoryState() { }
 
         /// <summary>番号・名前・空入力をメニューの選択へ変換します。空白だけの行またはEOFはアプリの終了要求です。</summary>
-        public async ValueTask<MenuChoice> ReadAsync(IReadOnlyList<ConversationPreset> presets, CancellationToken token)
+        public async ValueTask<ParrotMenu.Choice> ReadMenuChoiceAsync(IReadOnlyList<ConversationPreset> presets, CancellationToken token)
         {
             var text = (await ReadLineAsync(token))?.Trim();
-            if (string.IsNullOrEmpty(text)) return new MenuChoice.Exit();
+            if (string.IsNullOrEmpty(text)) return new ParrotMenu.Exit();
             if (int.TryParse(text, out var index))
             {
-                if (index >= 0 && index < presets.Count) return new MenuChoice.Start(presets[index]);
-                if (index == presets.Count) return new MenuChoice.RepeatLast();
-                return new MenuChoice.Unknown();
+                if (index >= 0 && index < presets.Count) return new ParrotMenu.Start(presets[index]);
+                if (index == presets.Count) return new ParrotMenu.RepeatLast();
+                return new ParrotMenu.Unknown();
             }
             if (string.Equals(text, "RepeatLast", StringComparison.OrdinalIgnoreCase))
-                return new MenuChoice.RepeatLast();
+                return new ParrotMenu.RepeatLast();
             foreach (var preset in presets)
                 if (string.Equals(text, preset.Name, StringComparison.OrdinalIgnoreCase))
-                    return new MenuChoice.Start(preset);
-            return new MenuChoice.Unknown();
+                    return new ParrotMenu.Start(preset);
+            return new ParrotMenu.Unknown();
         }
 
         /// <summary>手動入力または0.5秒間隔の自動発話を取得します。手動入力の空白だけの行またはEOFは会話終了を表します。</summary>
-        public async ValueTask<ConversationInput> ReadAsync(ConversationInputSource source, CancellationToken token)
+        public async ValueTask<ConversationInput> ReadConversationInputAsync(ConversationInputSource source, CancellationToken token)
         {
             if (source == ConversationInputSource.Automatic)
             {

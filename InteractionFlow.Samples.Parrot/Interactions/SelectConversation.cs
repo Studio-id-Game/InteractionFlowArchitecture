@@ -25,10 +25,10 @@ namespace InteractionFlow.Samples.Parrot.Interactions
         {
             var menu = context.GetRequired<ParrotMenu>();
             var token = context.Cancellation.GetToken();
-            var end = await reaction.ShowAsync(menu, token);
+            var end = await reaction.ShowMenuAsync(menu, token);
             if (end.HasException) return end;
-            var choice = await operation.ReadAsync(menu.Presets, token);
-            return await reaction.SelectAsync(menu, choice, token);
+            var choice = await operation.ReadMenuChoiceAsync(menu.Presets, token);
+            return await reaction.ApplyMenuChoiceAndShowResultAsync(menu, choice, token);
         }
     }
 }

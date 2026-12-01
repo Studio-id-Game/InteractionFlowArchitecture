@@ -2,6 +2,8 @@
     <PropertyGroup>
         <TargetFramework>net10.0</TargetFramework>
         <IsPackable>false</IsPackable>
+        <!-- 新しいテストを追加するまで、空のアセンブリをテスト探索しない。 -->
+        <IsTestProject>false</IsTestProject>
     </PropertyGroup>
     <ItemGroup>
         <ProjectReference Include="..\InteractionFlow.Samples.Notepad\InteractionFlow.Samples.Notepad.csproj" />

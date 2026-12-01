@@ -151,7 +151,7 @@ Visual Studio でソリューションを開く場合は、Visual Studio 2026 �
   ```
 
 入力・描画ループと非同期処理の接続例は [Raylib counter](./InteractionFlow.Samples.Raylib/README.md) を参照してください。
-次のサンプルの初期設計には、[InteractionFlowの利用設計と描画環境への接続指針](./docs/guides/README.md) を参照してください。
+ライブラリ利用時の基本方針と、フロー・データの設計手順は、[InteractionFlowの設計ガイド](./docs/guides/INTERACTIONFLOW_DESIGN_GUIDE.md)を参照してください。
 状態とターン進行、提示待機、ポーズ・再開の接続例は [Turn-based escape](./InteractionFlow.Samples.EscapeGame/README.md) を参照してください。
 
 ## Others

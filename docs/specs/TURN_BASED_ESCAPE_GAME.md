@@ -7,9 +7,9 @@
 ## 1. 目的と設計の前提
 
 小さなゲームを通じて、InteractionFlowによる複数の状態と相互作用の設計を検証します。
-設計順序は **状態・コンテキスト → SystemFlow → Interaction → Port契約** です。
-基準は [利用設計ガイド](../guides/INTERACTIONFLOW_APPLICATION_DESIGN.md) と
-[描画接続ガイド](../guides/RENDERING_LIBRARY_INTEGRATION.md) です。
+初版の設計では、状態・コンテキストからSystemFlow・Interaction・Port契約へ具体化する順序を採用しました。
+現行の基本方針は[InteractionFlowの設計ガイド](../guides/INTERACTIONFLOW_DESIGN_GUIDE.md)を参照してください。
+本書の初版で採用した手順と、フローとデータを往復して設計する現行方針は区別して扱います。
 
 | 合意済みの方向性 | 本書で具体化する案 |
 | --- | --- |

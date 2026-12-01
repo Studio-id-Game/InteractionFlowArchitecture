@@ -250,7 +250,7 @@ dotnet build benchmarks/InteractionFlow.ExecutionMeasurements/InteractionFlow.Ex
 
 関連: [現在の配置](../../docs/design-notes/ESCAPE_GAME_NAMESPACE_LAYOUT.md)、
 [共有状態と同期契約](../../docs/design-notes/ESCAPE_GAME_GAMEPLAY_RULES.md)、
-[利用設計指針](../../docs/guides/INTERACTIONFLOW_APPLICATION_DESIGN.md)。
+[現行の設計ガイド](../../docs/guides/INTERACTIONFLOW_DESIGN_GUIDE.md)。
 
 ## 追補: ターンと結果確認の単位への集約
 

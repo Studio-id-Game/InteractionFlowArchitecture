@@ -335,4 +335,4 @@ CancellationとIFlowContextの探索機能自体は共通の基盤契約とし�
 
 関連: [現在の実装と操作](../../InteractionFlow.Samples.EscapeGame/README.md)、
 [これまでの利用側改善](./ESCAPE_GAME_APPLICATION_REFACTOR_PLAN.md)、
-[利用設計指針](../../docs/guides/INTERACTIONFLOW_APPLICATION_DESIGN.md)。
+[現行の設計ガイド](../../docs/guides/INTERACTIONFLOW_DESIGN_GUIDE.md)。

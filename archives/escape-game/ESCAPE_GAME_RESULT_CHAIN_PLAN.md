@@ -277,6 +277,5 @@ Portの返却型変更や専用の継続型を必要とする場合は、その�
 描画スレッド・資源寿命に変更が及ぶ場合は実GUIでも確認する。
 文書は採用した最終設計を説明し、試行案を現行実装として書かない。
 
-関連: [利用設計](../../docs/guides/INTERACTIONFLOW_APPLICATION_DESIGN.md)、
-[描画環境への接続](../../docs/guides/RENDERING_LIBRARY_INTEGRATION.md)、
+関連: [現行の設計ガイド](../../docs/guides/INTERACTIONFLOW_DESIGN_GUIDE.md)、
 [Result API](../../docs/api/RESULT.md)、[終了結果](../../docs/api/REACTION_RESULTS.md)。

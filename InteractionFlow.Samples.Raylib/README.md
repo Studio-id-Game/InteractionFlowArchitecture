@@ -4,8 +4,8 @@ raylib-cs のフレーム処理と非同期の相互作用を、SystemFlow で�
 
 三文書との対応、終了時の文脈更新・画面提示に関する留保は
 [アーキテクチャとの整合性分析](./ARCHITECTURE_ANALYSIS.md) にまとめています。
-このサンプルの改修から得た設計方針は、[InteractionFlowの利用設計](../docs/guides/INTERACTIONFLOW_APPLICATION_DESIGN.md) と
-[描画ライブラリとの接続設計](../docs/guides/RENDERING_LIBRARY_INTEGRATION.md) に分けてまとめています。
+ライブラリ利用時の基本方針は、[InteractionFlowの設計ガイド](../docs/guides/INTERACTIONFLOW_DESIGN_GUIDE.md)を参照してください。
+このサンプル固有の構成と、一般に適用する方針は区別して扱います。
 
 ```powershell
 dotnet run --project InteractionFlow.Samples.Raylib

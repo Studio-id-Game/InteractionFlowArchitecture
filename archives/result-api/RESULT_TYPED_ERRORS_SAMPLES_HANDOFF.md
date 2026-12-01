@@ -20,7 +20,7 @@
 3. 状態と Context、SystemFlow、Interaction、Port 契約の順に影響を確認します。
    サンプル内の小さな境界で使い、Port の戻り値を変更する場合は実装・呼び出し側・テストダブルを一緒に更新します。
    基本ルールへの抵触や大きな設計変更が必要と分かった段階で、影響と理由を報告して実装を止めます。
-   [エージェントガイド](../../AGENTS.md) · [アプリ設計ガイド](../../docs/guides/INTERACTIONFLOW_APPLICATION_DESIGN.md)
+   [エージェントガイド](../../AGENTS.md) · [現行の設計ガイド](../../docs/guides/INTERACTIONFLOW_DESIGN_GUIDE.md)
 
 ## 新 API の使い方と境界
 
@@ -37,7 +37,7 @@
   `ReactionEnd` / `InteractionEnd` を返す箇所では、終了結果の同一性や失敗の集約を確認します。
   復帰先に要件のある待機点だけで `ConfigureAwait` を明示し、描画スレッドの確認には `WindowState` と実行時のテストを使います。
   [Reaction とフローの結果](../../docs/api/REACTION_RESULTS.md) ·
-  [描画ライブラリとの接続設計](../../docs/guides/RENDERING_LIBRARY_INTEGRATION.md)
+  [現行の設計ガイド — 実行環境への接続](../../docs/guides/INTERACTIONFLOW_DESIGN_GUIDE.md#8-表示と実行環境への接続は条件に応じて選ぶ)
 
 ## サンプル別の検討候補
 

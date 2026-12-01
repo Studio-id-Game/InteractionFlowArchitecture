@@ -5,6 +5,8 @@
 Notepad Secure 版、EscapeGame、Notepad 共通・通常版、Raylib Counter、Parrot の順に調べました。
 各サンプルの調査結果をレビューし、採用した箇所は実装・検証結果もレビューしました。
 
+本稿のParrotは削除前の実装（コミット`9ad005f`）に関する記録です。確認方法は[旧実装の参照](../../InteractionFlow.Samples.Parrot/README.md#旧実装の参照)を参照してください。
+
 ## 採否の基準
 
 失敗値を最初に読む呼び出し側と、その値で選ぶ処理を確認しました。
@@ -113,9 +115,9 @@ SystemFlow はどちらもメニューを再表示します。空行・EOF は�
 `Result<ReactionEnd>` の成功値に載せて Scheduler 経由でそのまま返せます。
 Scheduler 側の失敗は既存の例外・キャンセル処理へ渡り、`ParrotApplication` は終了時に子の `InteractionEnd` を直接返します。
 シグネチャとコードの変更はありません。
-[メニュー](../../InteractionFlow.Samples.Parrot/Interactions/SelectSample.cs) ·
-[会話とタイムアウト](../../InteractionFlow.Samples.Parrot/Interactions/TalkToParrot.cs) ·
-[アプリケーションフロー](../../InteractionFlow.Samples.Parrot/SystemFlows/ParrotApplication.cs)
+`メニュー` ·
+`会話とタイムアウト` ·
+`アプリケーションフロー`
 
 ## 最終確認
 

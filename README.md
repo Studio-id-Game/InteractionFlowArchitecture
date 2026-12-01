@@ -112,7 +112,7 @@ Core に含まれる主な概念と契約は以下の通りです。
 
 ファイル・ディレクトリへの永続化は [FileSystem](./docs/api/FILESYSTEM.md)、形式変換の文字コードと Stream の契約は
 [SerializationSystem](./docs/api/SERIALIZATION.md) を参照してください。
-Parrot と Notepad は [現行の Console API](./docs/api/CONSOLE.md) の利用例です。
+Notepadは[現行のConsole API](./docs/api/CONSOLE.md)の利用例です。Parrotは再構築中です。
 
 ## Analyzer
 - `InteractionFlow.Analyzers` は、Interaction Flow Architecture のルールを検査する Roslyn Analyzer です。
@@ -143,7 +143,6 @@ Visual Studio でソリューションを開く場合は、Visual Studio 2026 �
   # Run InteractionFlow.Samples.*
   dotnet run --project InteractionFlow.Samples.HelloDoor
   dotnet run --project InteractionFlow.Samples.HelloDoor.Lock
-  dotnet run --project InteractionFlow.Samples.Parrot
   dotnet run --project InteractionFlow.Samples.Notepad
   dotnet run --project InteractionFlow.Samples.Notepad.Secure
   dotnet run --project InteractionFlow.Samples.Raylib
@@ -903,7 +902,7 @@ Interaction Flow Architecture の C# ライブラリでは、アーキテクチ�
 | --- | --- | --- |
 | [HelloDoor](./InteractionFlow.Samples.HelloDoor) | 最小の相互作用の流れを実装する | Context によって同じ操作への反応が変わること、Port / External / Interaction / System Flow の最小構成 |
 | [HelloDoor.Lock](./InteractionFlow.Samples.HelloDoor.Lock) | `HelloDoor` にロック状態と操作を追加する | 既存のInteractionとSystemFlowを再利用した、State・Commandの継承による状態と操作語彙の拡張 |
-| [Parrot](./InteractionFlow.Samples.Parrot) | メニューと会話の Interaction を合成する | `FlowContext`、Storage、自動入力 Port、出力ごとの色指定、Cancellation |
+| [Parrot](./InteractionFlow.Samples.Parrot) | 再構築中 | 会話プリセットと共通フローを設計する段階 |
 | [Notepad.Core](./InteractionFlow.Samples.Notepad.Core) | Notepad のユーザー体験を実行環境から分離して定義する | Entity / Port / Interaction / System Flow の分割と、通常版・Secure 版で共有する中核設計 |
 | [Notepad](./InteractionFlow.Samples.Notepad) | `Notepad.Core` を通常の Console・ファイル保存で実行する | 新 Console Port、FilePersistence、テキスト Serializer を接続する構成 |
 | [Notepad.Secure](./InteractionFlow.Samples.Notepad.Secure) | 同じ中核設計へ安全なログインと保存処理を統合する | 共通 Flow を維持したログイン Operation・Serializer の差し替え、暗号化、鍵素材の寿命管理 |
@@ -911,7 +910,7 @@ Interaction Flow Architecture の C# ライブラリでは、アーキテクチ�
 | [EscapeGame](./InteractionFlow.Samples.EscapeGame) | ターン制ゲームと描画を並行実行する | 役割別Context契約と名前空間、共有状態と実行スコープ、提示完了待機、ポーズ・再開、停止・合流 |
 | [ShootingGame](./InteractionFlow.Samples.ShootingGame/README.md) | オブジェクトの更新と描画を並行実行する | フレーム単位の入力共有、生成要求の集約と末尾登録、描画終了を待つオブジェクト削除 |
 
-初めて読む場合は、最小構成の `HelloDoor` から始めます。Context の拡張は `HelloDoor.Lock`、複数の Interaction の合成は `Parrot`、実行環境との分離や差し替えは `Notepad.Core` と二つの実行サンプルで段階的に確認できます。
+初めて読む場合は、最小構成の `HelloDoor` から始めます。Context の拡張は `HelloDoor.Lock`、実行環境との分離や差し替えは `Notepad.Core` と二つの実行サンプルで段階的に確認できます。
 描画との接続は Raylib Counter で確認し、ターン進行やポーズを組み合わせる例は EscapeGame を参照してください。
 
 ---

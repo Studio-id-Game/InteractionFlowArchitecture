@@ -163,7 +163,7 @@ using var bindingScope = binding.Bind(context);
 
 実端末の色の適用・復元、キー入力、Ctrl+C のイベント配送と解除との競合、IME、貼り付けは
 対象 OS・端末で別途確認してください。内部のイベントハンドラーをリフレクションで呼ぶテストは行いません。
-Parrot と Notepad は新 Console API に移行済みです。選択・会話・自動入力・色指定・キャンセルの利用例は
-[Parrot](../../InteractionFlow.Samples.Parrot/README.md)、カーソル編集・矢印選択とパスワードのキー入力は
+Notepad系のサンプルは現行Console APIの利用例です。カーソル編集・矢印選択とパスワードのキー入力は
 [Notepad Core](../../InteractionFlow.Samples.Notepad.Core/README.md) と
 [Notepad Secure](../../InteractionFlow.Samples.Notepad.Secure/README.md) を参照してください。
+[Parrot](../../InteractionFlow.Samples.Parrot/README.md)は現在再構築中です。

@@ -6,6 +6,8 @@ Parrot の新 Core / Standard 移行を振り返った議論の記録です。
 当初の検討案と、その後の採用結果を記録します。未採用の API 名は仮称です。
 現行契約は [Standard Console](../api/CONSOLE.md) を参照してください。
 
+本稿のParrotは削除前の実装（コミット`9ad005f`）に関する記録です。確認方法は[旧実装の参照](../../InteractionFlow.Samples.Parrot/README.md#旧実装の参照)を参照してください。
+
 ## 2026-11-08 の決定と実装
 
 案1は採用し、Bind は private なスコープクラスを IDisposable として返す API へ変更しました。
@@ -59,8 +61,8 @@ Ctrl+C の接続管理は ConsoleSystem API の利用手順に伴う負担です
 
 ## 案1: Bind が接続スコープを返す
 
-現状の利用例は、[SelectSample](../../InteractionFlow.Samples.Parrot/Interactions/SelectSample.cs) と
-[TalkToParrot](../../InteractionFlow.Samples.Parrot/Interactions/TalkToParrot.cs) にあります。
+現状の利用例は、`SelectSample` と
+`TalkToParrot` にあります。
 
 ```csharp
 binding.Bind(context);
@@ -110,7 +112,7 @@ Ctrl+C を親へ接続して子へ伝播する構成など、接続対象の選�
 
 ## 案2: CancellationObject のキャンセル予約をスコープ化する
 
-[TalkToParrot](../../InteractionFlow.Samples.Parrot/Interactions/TalkToParrot.cs) では、
+`TalkToParrot` では、
 CancellationTokenSource と Register の戻り値を using で保持し、10秒後の Cancel を予約しています。
 予約が残ると、会話を抜けた後に同じ CancellationObject を使うメニューへ影響します。
 

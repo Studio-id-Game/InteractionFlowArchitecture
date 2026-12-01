@@ -3,10 +3,12 @@
 必須の文脈値には Core の `IFlowContext` 向け拡張メソッド `GetRequired<T>()` を使います。
 `InteractionFlow.Core.Entities.Contexts` 名前空間をインポートしてください。
 
+以下の`ConversationMode`と`Greeting`は、アプリケーションが定義する文脈値の型です。
+
 ```csharp
-var mode = context.GetRequired<SampleMode>();
-var greeting = context.TryGet<ParrotGreeting>(out var custom)
-    ? custom.Text : ParrotRules.DefaultGreeting;
+var mode = context.GetRequired<ConversationMode>();
+var greeting = context.TryGet<Greeting>(out var custom)
+    ? custom.Text : "Hello!";
 ```
 
 - 必須値は `GetRequired<T>()`、不在を許す任意値は `TryGet<T>()` で取得します。

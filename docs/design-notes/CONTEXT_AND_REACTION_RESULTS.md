@@ -11,13 +11,15 @@ Parrot 移行後の振り返りを受けた設計検討の記録です。
 必須値取得の最小 API として GetRequired<T>() と専用例外を追加しました。
 現在の運用は [文脈値の取得](../api/CONTEXT_VALUES.md) を参照してください。
 
+本稿のParrotは削除前の実装（コミット`9ad005f`）に関する記録です。確認方法は[旧実装の参照](../../InteractionFlow.Samples.Parrot/README.md#旧実装の参照)を参照してください。
+
 ## Context の契約保証
 
 ### 問題提起
 
-[TalkToParrot](../../InteractionFlow.Samples.Parrot/Interactions/TalkToParrot.cs) は IFlowContext を受け取りますが、
+`TalkToParrot` は IFlowContext を受け取りますが、
 実行には SampleMode が必要です。ParrotGreeting は任意です。
-[ParrotApplication](../../InteractionFlow.Samples.Parrot/SystemFlows/ParrotApplication.cs) がそれらを追加します。
+`ParrotApplication` がそれらを追加します。
 この提供側と要求側の対応は、現在は構成コード、TryGet、実行時の例外から読み取ります。
 
 小さなサンプルでは追えますが、必要な値や合成経路が増えると、提供忘れや有効範囲の追跡が難しくなります。

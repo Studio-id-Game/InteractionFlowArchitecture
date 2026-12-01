@@ -41,7 +41,7 @@ if (result.HasValue(out var value))
 通知失敗時は、対象が成功していても失敗 Result<T> を返し、成功値は返しません。
 対象の失敗 ResultException は通知失敗がなければ再ラップしません。
 T の内容は解釈しません。例えば成功値に ReactionEnd を入れても、その内部の失敗を自動集約しません。
-Parrot は通知失敗を優先するため、RunAsync は ReactionEnd をそのまま成功値として返します。
+通知失敗を優先する構成では、例えば次のようにReactionEndをそのまま成功値として返せます。
 
 ```csharp
 async Task<Result<ReactionEnd>> RunAsync()

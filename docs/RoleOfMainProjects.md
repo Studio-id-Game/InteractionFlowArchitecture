@@ -26,41 +26,15 @@
   - バージョン管理しない
   - .Samples で得られた知見をもとに .Standard を実用目線で更新する。
 
-`InteractionFlow.Samples.Raylib` は、フレーム単位の入力・描画と非同期フローの接続例です。
-`Program` は構成と実行開始に絞り、`WindowSystemFlow` が画面の起動・フレーム進行・終了を調整します。
-入力は Operation、ウィンドウの生成・描画・終了と結果通知は Reaction に分けます。
-`CounterFlowContext` が用途別のアクセス契約を提供し、分割したゲーム状態・表示・入力通知を共通の同期管理で扱います。
-型付きの SystemFlow・Interaction・Port が同じ Context 型を引き継ぎ、確認付きプロパティからアクセスします。
-Context 固有の追加値検証によって、固定されたアクセス契約の隠蔽を拒否します。
-カウンターの生の可変状態は提供せず、ウィンドウ状態の `WindowState` はフレーム用 Context に置きます。
-フレームとカウンターは別の CancellationObject で並行実行し、
-raylib の呼び出しはメインスレッドに保ちます。
-構成と実行方法は [Raylib counter](../InteractionFlow.Samples.Raylib/README.md) を参照してください。
+各サンプルの構成や操作は、それぞれのREADMEで説明します。
+一般的な設計方針は[設計ガイド](./guides/INTERACTIONFLOW_DESIGN_GUIDE.md)を正本とし、
+サンプル固有のAccess契約・専用Context・入力のSnapshotなどを必須構成とは扱いません。
 
-`InteractionFlow.Samples.EscapeGame` は、その構成を小さなターン制脱出ゲームへ適用します。
-不変GameStateの整合した更新、SystemFlowによるターン合成と実行寿命管理、提示完了待機、
-プレイ中のポーズ・再開、リトライと終了処理を検証します。
-AccessをGameplay・View・Lifetimeの3契約とし、Contextの引数契約も役割別に分けています。
-EscapeApplicationContextが共有EscapeAccessを作り、GameplayContext / ViewContextは公開Accessと探索範囲を限定します。
-ゲーム規則はGameplayのWorldRulesが定義し、EscapeAccessは入力と不変ゲーム状態を同期します。
-ゲーム状態から文言・表示・演出時間への変換はRaylibWindowReactionと、その内部のPresentationClockが担当します。
-Cancellationの共有と親の値探索はContextInheritanceで独立に指定します。
-Port・External・Interactionは依存を含む範囲を先に置き、Aspects.Gameplay.Interactions等の名前空間で配置します。
-共有契約・値・共通補助処理はAspects.Sharedへ、集約・接続・共有状態管理はAspects.Applicationへ置きます。
-ウィンドウの生成・描画・閉鎖のPortとInteractionはAspects.Viewへまとめ、ViewProfileが登録します。
-入力待機とセッション終了のPort・実装はGameplay、入力配送はView、全体停止はLifetimeに置き、
-各AspectのProfileが登録します。Lifetimeは共通Context基底も扱います。
-PlayTurnが一ターン、HandleResultが結果提示からリトライ入力までを一つの相互作用として扱い、
-GameSessionSystemFlowがターン反復と結果確認を合成します。
-構成と操作は [Turn-based escape](../InteractionFlow.Samples.EscapeGame/README.md) を参照してください。
-
-`InteractionFlow.Samples.ShootingGame` は、継続的なゲーム更新とRaylib描画を接続するサンプルです。
-GameLoopがGameObjectUpdateInfoを継続利用し、フレームの先頭で入力を一度取得します。
-各オブジェクトは同じ入力を使って更新し、共有Listへ生成要求のIDを追記します。
-GameSystemReactionは既存オブジェクトの更新と衝突処理を終えてからIDをStorageへ登録し、
-追加オブジェクトの更新は次のゲームフレームから開始します。
-入力に応じた移動と発射はPlayerの更新イベントに置き、登録処理はReactionへまとめています。
-構成と操作は [Shooting Game](../InteractionFlow.Samples.ShootingGame/README.md) を参照してください。
+| サンプル | 検証する主な利用例 |
+| --- | --- |
+| [Raylib counter](../InteractionFlow.Samples.Raylib/README.md) | フレーム進行と非同期フローの接続、専用Contextによるアクセス契約 |
+| [Turn-based escape](../InteractionFlow.Samples.EscapeGame/README.md) | ターンの合成、提示完了の待機、セッションの終了・再開 |
+| [Shooting Game](../InteractionFlow.Samples.ShootingGame/README.md) | フローとデータの分担、Keyによる生成要求、ゲーム更新と描画の並行実行 |
 
 ---
 

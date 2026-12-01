@@ -217,7 +217,7 @@ Context -> Interaction -> next Context -> next Interaction -> ...
 | `Function External` | `Interaction` が扱う `Function` の実装。`External` に依存出来る。|
 | `Operation` | `Function` の一種。`User` が操作できる入力を受け付ける機能。 |
 | `Reaction` | `Function` の一種。`User` が観測できる反応を提供する機能。 |
-| `Storage` | `Function` の一種。`Context` の文脈的な意味とは独立して、データを保持する機能。 |
+| `Storage` | `Function` の一種。Keyを種として値を生成・保持し、その存在と寿命を管理する機能。 |
 | `Silent External` | `Function` の一種。`User` との相互作用やデータの記録を目的とせず、外部環境と情報をやり取りする機能。 |
 
 #### アーキテクチャの全体図:
@@ -796,7 +796,7 @@ Interaction Flow Architecture では、このようにユーザー体験の構�
 > 更新と提示の対応を一か所で追えるため、状態だけが変わって応答がなかったり、表示だけが変わって状態が更新されなかったりする不整合を、
 > コードレビューや実行結果から見つけやすくなります。
 >
-> 詳細は、[ライブラリの実装 - Context 更新の原則](./docs/LIBRARY_IMPLEMENTATION.md#context-update-principle) をご覧ください。
+> 詳細は、[設計ガイド：文脈値の更新に意味を与える](./docs/guides/INTERACTIONFLOW_DESIGN_GUIDE.md#文脈値の更新に意味を与える) をご覧ください。
 
 </details>
 

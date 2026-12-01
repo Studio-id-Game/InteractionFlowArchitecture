@@ -201,8 +201,8 @@ Analyzer は、認識できる依存ノード宣言と `Dependency` 列挙の整
 たとえば、System Flow や Interaction では、`IFlowContext` の文脈値を参照して実行経路を決定します。
 ここでの文脈値は、**相互作用の中での現在の意味** を表現しています。
 
-一方、`Storage` は、そのような文脈から独立して値を保持します。
-つまり、**現在の意味から値を切り離し、別の意味を持たせる** ことで独立した情報として管理します。
+一方、`Storage` はKeyを種として値を生成・保持し、その存在と寿命を管理します。
+存在の管理と、対象が現在の文脈で持つ意味は区別します。Storageが管理する対象の状態が、現在の文脈を形づくることもあります。
 
 また、Context Loop の実行経路を進める各要素は、次の実行経路を選択するために、
 **処理の結果などを意味として解釈できる必要** があります。
@@ -474,7 +474,7 @@ public interface IFlowContext
 }
 ```
 
-利用側は、特定の実装へキャストしなくとも、原則として `TryGet<T>` により必要な文脈値を要求できます。
+利用側は、特定の実装へキャストせず、必須値を `GetRequired<T>()`、任意値を `TryGet<T>()` で要求できます。
 `TryGet<T>` は値がない場合に `false` を返しますが、実装上のイレギュラーには例外を発生させる場合があります。
 例えば `FlowContext` が Entry の循環参照を検出した場合や、破棄後に呼ばれた場合は例外になります。
 
@@ -585,10 +585,10 @@ Port と External の境界は `ExternalPorts` / `Externals` の namespace と A
 | :---: | :---: | :--- |
 | Operation | `IOperationPort` とその派生 | User による操作を仮想化する |
 | Reaction | `IReactionPort` とその派生 | User が観測できる反応を仮想化する |
-| Storage | `IStoragePort` とその派生 | Context の文脈とは独立して、System 内で記録する値の管理を仮想化する |
+| Storage | `IStoragePort` とその派生 | Keyを種とした値の生成・保持、存在と寿命の管理を抽象化する |
 | Silent External | `ISilentExternalPort` とその派生 | User との相互作用や System 内での記録を直接の目的としない機能を仮想化する |
 
-この分類は、**User による操作** / **System による反応** / **System が記録する値の管理** / **System 内のその他の機能** という機能としての意味に基づいた分類です。
+この分類は、**Userによる操作** / **Systemによる反応** / **値の存在と寿命の管理** / **操作・応答・記録を目的としない外部連携**という機能の意味に基づきます。
 この分類により、各機能の責務の境界は、機能の意味の境界としてより明確になります。
 
 ### Function の状態
@@ -691,18 +691,25 @@ namespace MyApp.Interactions
 ソースコード: [`IOperationPort.cs`](../InteractionFlow.Core/ExternalPorts/IOperationPort.cs)、[`Operation.cs`](../InteractionFlow.Core/Externals/Operation.cs)
 
 Operation は、User の入力・操作を Interaction が扱える値へ変換します。
-入力結果は戻り値だけではなく、`IFlowContext` に蓄積する事も出来ます。
+入力結果は戻り値だけではなく、明示的に渡されたメッセージへ蓄積することもできます。
 また、実際に User を介した入力だけではなく、仮想的な入力を実装する事も出来ます。
 
-`IFlowContext` への結果の蓄積については、[ライブラリの実装 - Context 更新の原則](./LIBRARY_IMPLEMENTATION.md#context-update-principle) も参照してください。
+文脈値への結果の反映については、[ライブラリの実装 - Context 更新の原則](./LIBRARY_IMPLEMENTATION.md#context-update-principle) も参照してください。
 
-以下は Operation の最小コード例です。
+以下は Operation の最小コード例です。`DummyTextFlag`は入力結果を保持する可変のEntityです。
+Functionには必要な値を引数で渡し、Contextでの検索はInteractionで行います。
 ```csharp
+namespace MyApp.Entities
+{
+    public sealed class DummyTextFlag { public bool Value { get; set; } }
+    public sealed class ExitFlag { public bool Value { get; set; } }
+}
+
 namespace MyApp.ExternalPorts
 {
     public interface ITextOperation : IOperationPort
     {
-        ValueTask<string> ReadAsync(IFlowContext context);
+        ValueTask<string> ReadAsync(DummyTextFlag dummyTextFlag);
     }
 }
 
@@ -712,7 +719,7 @@ namespace MyApp.Externals
     {
         public override void ForceResetMemoryState() { }
 
-        public ValueTask<string> ReadAsync(IFlowContext context)
+        public ValueTask<string> ReadAsync(DummyTextFlag dummyTextFlag)
             => new(Console.ReadLine() ?? string.Empty);
     }
 }
@@ -726,11 +733,10 @@ namespace MyApp.Externals
 
         public override void ForceResetMemoryState() { DummyText = "I'm Dummy Text."; }
 
-        public ValueTask<string> ReadAsync(IFlowContext context)
+        public ValueTask<string> ReadAsync(DummyTextFlag dummyTextFlag)
         {
-            // 入力結果を IFlowContext に蓄積する例
-            if (context.TryGet<DummyTextFlag>(out var dummyTextFlag))
-                dummyTextFlag.Value = true;
+            // 入力結果を明示的に渡されたメッセージへ反映する例
+            dummyTextFlag.Value = true;
 
             return new(DummyText);
         }
@@ -742,9 +748,9 @@ namespace MyApp.Externals
 
 ソースコード: [`IReactionPort.cs`](../InteractionFlow.Core/ExternalPorts/IReactionPort.cs)、[`Reaction.cs`](../InteractionFlow.Core/Externals/Reaction.cs)
 
-Reaction は、Interaction の過程や終端における System 側の相互作用として、必要に応じて `IFlowContext` を更新し、その結果を User が観測できる反応を返します。
+Reaction は、Interaction の過程や終端における System 側の相互作用として、必要に応じて渡された文脈値を更新し、その結果を User が観測できる反応を返します。
 
-`IFlowContext` への影響の適用については、[ライブラリの実装 - Context 更新の原則](./LIBRARY_IMPLEMENTATION.md#context-update-principle) も参照してください。
+文脈値への影響の適用については、[ライブラリの実装 - Context 更新の原則](./LIBRARY_IMPLEMENTATION.md#context-update-principle) も参照してください。
 
 以下は Reaction の最小コード例です。
 ```csharp
@@ -752,7 +758,7 @@ namespace MyApp.ExternalPorts
 {
     public interface ITextReaction : IReactionPort
     {
-        ValueTask<ReactionEnd> ReactAsync(IFlowContext context, string text);
+        ValueTask<ReactionEnd> ReactAsync(ExitFlag exitFlag, string text);
     }
 }
 
@@ -765,11 +771,8 @@ namespace MyApp.Externals
 
         public override void ForceResetMemoryState() { line = 0; }
 
-        public ValueTask<ReactionEnd> ReactAsync(IFlowContext context, string text)
+        public ValueTask<ReactionEnd> ReactAsync(ExitFlag exitFlag, string text)
         {
-            if (!context.TryGet<ExitFlag>(out var exitFlag))
-                return new(GetEnd(new Exception("Not found ExitFlag in context.")));
-
             if (text == "Exit")
             {
                 exitFlag.Value = true;
@@ -791,7 +794,7 @@ namespace MyApp.Externals
 
 ソースコード: [`IStoragePort.cs`](../InteractionFlow.Core/ExternalPorts/IStoragePort.cs)、[`Storage.cs`](../InteractionFlow.Core/Externals/Storage.cs)
 
-Storage は、`Context` から独立して、キーに対応するメモリ上の値を所有します。
+StorageはKeyを種として値を生成・保持し、Contextの実行寿命から独立してその存在と寿命を管理します。
 
 ```csharp
 namespace MyApp.Entities
@@ -1263,7 +1266,8 @@ Persistence が同じ参照を返す必要はありません。
 ソースコード: [`ISilentExternalPort.cs`](../InteractionFlow.Core/ExternalPorts/ISilentExternalPort.cs)、[`SilentExternal.cs`](../InteractionFlow.Core/Externals/SilentExternal.cs)
 
 Silent External は、Operation / Reaction のような「User との相互作用」や、
-Storage のような「System 内での記録」のいずれも目的としないような外部機能を提供します。
+Storageのような値の生成・保持・存在管理を目的としない外部連携を提供します。
+外部状態の変更だけでなく、時刻や外部プロパティの観測も含みます。
 この機能分類は事実上、「その他の機能」の受け口として働きますが、だからこそ可能な限り小さく保つ必要があります。
 Silent External として定義する前に、Operation / Reaction / Storage や、それらの状態として定義する可能性を検討することが推奨されます。
 
@@ -1329,9 +1333,9 @@ protected abstract ValueTask<ReactionEnd> ExecuteCoreAsync(IFlowContext context)
 `OnCancellation` は `Task` を返します。
 
 次の Echo はクラス定義の断片です。`System`、`System.Threading.Tasks`、`InteractionFlow.Core.Entities.Contexts`、
-`InteractionFlow.Core.ExternalPorts`、`InteractionFlow.Core.Interactions`、`MyApp.ExternalPorts` をインポートします。
-アプリ側では `ITextOperation : IOperationPort` に `ValueTask<string> ReadAsync(IFlowContext context)`、
-`ITextReaction : IReactionPort` に `ValueTask<ReactionEnd> ReactAsync(IFlowContext context, string text)` を定義します。
+`InteractionFlow.Core.ExternalPorts`、`InteractionFlow.Core.Interactions`、`MyApp.ExternalPorts`、`MyApp.Entities` をインポートします。
+アプリ側では `ITextOperation : IOperationPort` に `ValueTask<string> ReadAsync(DummyTextFlag dummyTextFlag)`、
+`ITextReaction : IReactionPort` に `ValueTask<ReactionEnd> ReactAsync(ExitFlag exitFlag, string text)` を定義します。
 
 ```csharp
 namespace MyApp.Interactions
@@ -1346,10 +1350,12 @@ namespace MyApp.Interactions
         protected override async ValueTask<ReactionEnd> ExecuteCoreAsync(IFlowContext context)
         {
             context.Cancellation.GetToken().ThrowIfCancellationRequested();
-            var text = await operation.ReadAsync(context);
+            var inputFlag = context.GetRequired<DummyTextFlag>();
+            var exitFlag = context.GetRequired<ExitFlag>();
+            var text = await operation.ReadAsync(inputFlag);
 
             context.Cancellation.GetToken().ThrowIfCancellationRequested();
-            return await reaction.ReactAsync(context, text);
+            return await reaction.ReactAsync(exitFlag, text);
         }
     }
 }

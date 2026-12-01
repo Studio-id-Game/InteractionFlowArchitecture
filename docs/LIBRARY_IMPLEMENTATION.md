@@ -56,7 +56,7 @@ README で定義している概念と、主に対応するライブラリ要素�
 | `Context Loop` | `System` の実行経路と `User` の行動選択 | 代表的に1つの `IFlowContext` インスタンスが、`System` と `User` の関係の中で更新され続けることで、`User` に提供する体験に連続性を与える |
 | `Operation` | `IOperationPort` とその実装 | `User` による操作や入力を受け取る |
 | `Reaction` | `IReactionPort` とその実装 | `System` から `User` への観測可能な反応を提供し、その反応と対応する `Context` への影響を表す |
-| `Storage` | `IStoragePort` とその実装<br/><small>（実装概念の `Persistence`、`Serializer` も参照）</small> | `Context` の文脈的な意味から独立して、再利用する値をメモリ上に保持する |
+| `Storage` | `IStoragePort` とその実装<br/><small>（実装概念の `Persistence`、`Serializer` も参照）</small> | Keyを種として値を生成・保持し、その存在と寿命を管理する |
 | `Silent External` | `ISilentExternalPort` とその実装 | `User` との相互作用やデータの記録を目的とせず、外部環境と連携する |
 
 また、実装においては以下の概念も重要になります。
@@ -159,8 +159,8 @@ Program　 :  SystemFlowBuilder で作成した SystemFlowHandler を通じて S
      └─ SystemFlow  :  IFlowContext や Domain を参照し、Interaction を選択、実行する
         └─ Interaction  :  IFlowContext や Domain を参照し、Function を選択、実行する
            ├─ Operation/Reaction  :  User との相互作用を目的とした内部・外部機能を提供する
-           ├─ Storage  :  記録を目的とした内部・外部機能を提供する
-           └─ Silent External  :  記録以外を目的とした内部・外部機能を提供する
+           ├─ Storage  :  Keyによる値の生成・保持と存在・寿命の管理を提供する
+           └─ Silent External  :  操作・応答・記録を目的としない外部環境との連携を提供する
 ```
 
 ここで、1つの `Function` / `Interaction` / `SystemFlow` が完了しても、`Interaction` / `SystemFlow` / `Program` が終了するとは限りません。
@@ -268,23 +268,13 @@ Standard の機能群は `ConsoleSystem`、`FileSystem`、`SerializationSystem` 
 
 ## Context 更新の原則 <a id="context-update-principle"></a>
 
-概念上の Context は各時点の User と System が共有する「現在」であり、その移り変わりが Context Loop を形作ります。
-`IFlowContext` は、そのうち System が扱う文脈を提供します。次の相互作用に影響する値の更新は、
-`Reaction` の提示や `Operation` が受け取る操作と対応させることを設計原則とします。
-以下の表は、System 側の更新と User が受け取れる情報の対応を示します。
-User が実際に提示を観測するかは、利用環境や行動にも依存します。
+文脈値の更新場所は、更新が持つ意味と担当する責務から決めます。
+SystemFlowは進行・場面の切り替え、Interactionは相互作用の組み立てに必要な準備、
+OperationとReactionは入力・応答の結果を反映できます。
+ユーザーに伝える変更は、必要な提示とどう対応するかも設計します。
 
-| 設計 | 設計の理想性 | 理由 |
-| --- | --- | --- |
-| Reaction が文脈値を更新し、結果を User に提示する | 理想的 | User が System 側の変更結果を把握できるため |
-| Reaction が文脈値を更新せず、反応だけを User に提示する | 理想的 | 既存の状態や処理結果を伝え、ユーザーがそれを把握できるため |
-| Operation が操作を受け取って、文脈値を更新する | ほとんどの場合理想的 | User が自覚している操作を System 側の状態にも反映できるため |
-| Operation が文脈値を更新せず、受け取った操作を戻り値で返す | ほとんどの場合理想的 | 戻り値を通じて System が操作を受け取り、後続の処理に利用できるため |
-| その他の Function や Interaction などで文脈値を更新する | 可能であれば避けるべき | 操作や提示との対応が見えにくく、System 側の変更を User が把握できない場合があるため |
-
-文脈値の更新箇所と提示内容の対応は、用途に応じて利用者が設計・レビューします。
-実装上の事情に応じて更新箇所を選べるよう、現行ライブラリではこれを設計原則として扱っています。
-将来は運用実績を踏まえ、妥当と判断した原則をライブラリの制約にできる可能性があります。
+判断基準は[設計ガイド：文脈値の更新に意味を与える](./guides/INTERACTIONFLOW_DESIGN_GUIDE.md#文脈値の更新に意味を与える)を正本とします。
+ライブラリやAnalyzerは、更新内容の意味や提示との対応を検証しません。
 
 ## 実行時の依存ノードツリーの保証
 
@@ -330,8 +320,8 @@ DI の登録一覧全体、動的なサービス取得、実行途中で追加�
 
 現在認知している、ライブラリの設計上の課題は以下の通りです。
 
-- Context 更新経路の制約の検討
-- `RemoveWithoutDispose` 後や外部から渡された値を含む、Storage の所有権移転境界の検討
+- 文脈値の更新責務と提示との対応を、利用例で継続的に検証する
+- `RemoveWithoutDispose` 後の所有権移転境界の検討（外部で生成した値の登録は現行APIの対象外）
 - `ReactionEnd` と `Result` の内部表現の統一の検討
 - Function の実行時レイヤー情報の齟齬の解消
 - SystemFlow 内での例外への対応の検討

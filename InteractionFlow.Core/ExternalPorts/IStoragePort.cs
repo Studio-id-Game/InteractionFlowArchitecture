@@ -6,7 +6,7 @@ using System.Collections.Generic;
 namespace InteractionFlow.Core.ExternalPorts
 {
     /// <summary>
-    /// メモリ上に生成済みの値を保持し、状態の取得・作成・削除を管理する Storage ポートを表します。
+    /// Keyを種として値を生成・保持し、その存在と寿命を管理する Storage ポートを表します。
     /// </summary>
     /// <remarks>
     /// Storage は <c>GetOrCreate</c> で生成した値の所有者として扱われます。

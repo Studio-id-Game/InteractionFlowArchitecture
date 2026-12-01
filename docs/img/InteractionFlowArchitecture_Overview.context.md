@@ -11,13 +11,13 @@
 
 このドキュメントは、`docs/img/src/InteractionFlowArchitecture_Overview.drawio` の図が表している意味を、図を直接参照できない状況でも利用できるように言語化したコンテキストである。
 
-対象図は **Interaction Flow Architecture - Overview**。バージョンは **version 3.7 / 2026.07.25** である。図の主題は、Interaction Flow Architecture の静的な全体構造であり、`User`、`Context`、`System`、およびその内部にある `Layers` と `Blocks` の関係を示している。
+対象図は **Interaction Flow Architecture - Overview**。バージョンは **version 3.8 / 2026.12.01** である。図の主題は、Interaction Flow Architecture の静的な全体構造であり、`User`、`Context`、`System`、およびその内部にある `Layers` と `Blocks` の関係を示している。
 
 ## 全体像
 
 このアーキテクチャでは、相互作用は `User` と `System` の間で継続する体験として扱われる。
 
-`Context` は、現在の `SystemFlow` に関する状態、状況、文脈的情報を表す。最初に与えられた `Context` を元に `SystemFlow` が実行される過程で `Context` は更新される。更新された `Context` を再利用することで、相互作用を含む連続した体験を実現する。
+`Context`は、ある時点でUserとSystemが共有する「現在」を表す。その移り変わる時間的な過程がContext Loopであり、IFlowContextはSystem側で扱う文脈を提供する投影である。同じIFlowContextの継続利用は実現方法の一つである。
 
 ## 主要な構成要素
 
@@ -29,7 +29,7 @@
 
 ### Context
 
-`Context` は、現在の `SystemFlow` に関する状態や状況を表す文脈的情報である。
+`Context`は、ある時点でUserとSystemが共有する「現在」である。
 
 単なる入力値ではなく、`SystemFlow` の実行中に参照・更新され、その後の相互作用へ引き継がれる状態として描かれている。`Context` が更新され再利用されることで、連続した Interaction が成立する。
 
@@ -57,7 +57,7 @@
 
 ### Function External Layer
 
-`Function External Layer` は外部依存の機能実装である。機能のための実際の処理を行う。
+`Function External Layer` は必要に応じて外部APIを利用する機能の具体的な実装である。機能のための実際の処理を行う。
 
 ## Blocks
 
@@ -94,7 +94,7 @@
 この Overview 図は、Interaction Flow Architecture を次の構造として表している。
 
 - `User` は人間だけでなく、ロボット、AI エージェント、他システムも含む相互作用主体である
-- `Context` は現在の `SystemFlow` に関する状態・状況・文脈情報である
+- `Context`はある時点でUserとSystemが共有する「現在」である
 - `SystemFlow` は `Context` を元に実行され、実行中に `Context` を更新する
 - 更新された `Context` を再利用することで、連続した Interaction が実現される
 - `Layers` はシステムとユーザーの関係の構築から具体的な機能実装までを段階的に扱う

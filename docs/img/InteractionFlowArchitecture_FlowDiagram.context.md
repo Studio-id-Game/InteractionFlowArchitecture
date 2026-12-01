@@ -11,7 +11,7 @@
 
 このドキュメントは、`docs/img/src/InteractionFlowArchitecture_FlowDiagram.drawio` の図が表している意味を、図を直接参照できない状況でも利用できるように言語化したコンテキストである。
 
-対象図は **Interaction Flow Architecture - Flow Diagram**。バージョンは **version 3.8 / 2026.07.26** である。図の主題は、`Program`、`User`、`SystemFlow`、Layer 群、外部機能、そして `Context` 更新ループがどのように連動するかである。
+対象図は **Interaction Flow Architecture - Flow Diagram**。バージョンは **version 3.9 / 2026.12.01** である。図の主題は、`Program`、`User`、`SystemFlow`、Layer 群、外部機能、そして `Context` 更新ループがどのように連動するかである。
 
 ## 全体像
 
@@ -159,10 +159,12 @@ Function または External 側から外部依存や外部リソースへ動作�
 
 緑のフローは外部機能連携を表す。
 
-- `DB / File System` との `E1. 永続化 (Storage)`
-- `外部イベント / 外部プロパティ` との `E2. その他状態変化 (Silent External)`
+- `DB / File System` との `E1. 存在管理・記録 (Storage)`
+- `外部イベント / 外部プロパティ` との `E2. その他の外部連携 (Silent External)`
 
-これらは `External Block` 側の外部依存として扱われ、内部の Domain とは分離される。
+DB/FileはStorageの記録先の例であり、値の生成・保持に外部永続化は必須ではない。
+SilentExternalの連携は入力・応答・記録以外を指し、外部状態の観測も含む。
+外部依存は`External Block`側で扱い、内部のDomainから分離する。
 
 ## 設計上の意味
 
@@ -172,7 +174,7 @@ Function または External 側から外部依存や外部リソースへ動作�
 - `SystemFlow Builder Block` が `SystemFlow` を構築する
 - Layer 群が、ユーザーの目的、システムの目的、機能の目的を段階的に実現する
 - `Function Port Layer` が Function のインターフェースとして外部機能への依存を抽象化する
-- `Function External Layer` と `External Block` が外部依存を伴う実際の処理を担う
+- `Function External Layer`が具体的な処理を担い、必要な外部連携を`External Block`側へ接続する
 - `User` の `U1. 操作 (Operation)` と `U2. 反応 (Reaction)` が相互作用を進める
 - `Context` が更新され、次の相互作用へ再利用される
 

@@ -67,7 +67,7 @@ Function は目的に応じて分類します。
 
 - `Operation`: User による操作や入力を受け取る
 - `Reaction`: User が観測できる System の反応を提供する
-- `Storage`: Context の文脈的な意味とは独立してデータを記録する
+- `Storage`: Keyを種として値を生成・保持し、その存在と寿命を管理する
 - `Silent External`: User との相互作用や記録を目的とせず、外部環境と連携する
 
 主な依存方向は次のとおりです。Interaction は具体的な実行環境ではなく Function Port に依存するため、
@@ -113,6 +113,8 @@ Operation と Reaction を Console 実装へ接続し、Interaction を System F
 - [Notepad.Secure](https://github.com/Studio-id-Game/InteractionFlowArchitecture/tree/main/InteractionFlow.Samples.Notepad.Secure): 通常版と Interaction を共有し、ログイン Operation と保存関連の実装を差し替える例
 
 ## ドキュメント
+
+- [利用設計の正本](https://github.com/Studio-id-Game/InteractionFlowArchitecture/blob/main/docs/guides/INTERACTIONFLOW_DESIGN_GUIDE.md)
 
 - [README / Getting Started](https://github.com/Studio-id-Game/InteractionFlowArchitecture#readme)
 - [Philosophy](https://github.com/Studio-id-Game/InteractionFlowArchitecture/blob/main/docs/PHILOSOPHY.md)

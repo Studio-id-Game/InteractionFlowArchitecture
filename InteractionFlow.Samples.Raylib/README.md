@@ -145,7 +145,8 @@ Count と ExitRequested は状態アクセス契約で取得専用として提�
 - カウンターだけを `Task.Run` で起動します。カウンターの Operation / Reaction は raylib を呼びません。
   フレームの描画完了も待たないため、終了時にメインスレッドがカウンターを同期的に待てます。
 - フレーム用 Context は `CounterFlowContext.CreateIndependentContext()` で作る独立したルートです。
-  親ありの FlowContext はキャンセルを共有するため、この分離には使いません。
+  既定の `new FlowContext(parent)` はキャンセルを共有します。このサンプルは独立ルートを選んでいます。
+  通常のFlowContextでも、ContextInheritanceによって値探索とキャンセル共有を個別に指定できます。
   終了用の型付き子 Context はフレームが終わった後に作ります。
 - 両 Context が同じアクセス管理を共有します。ゲーム状態・表示・入力通知は分割されていますが、
   更新は同じ gate で管理し、入力受付表示と実際の受理条件は同じ判定から導出します。

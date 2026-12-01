@@ -13,7 +13,7 @@ This document captures the meaning of `docs/img/src/InteractionFlowArchitecture_
 
 ## Overview
 
-対象図は **Interaction Flow Architecture - Dependency Diagram**。バージョンは **version 3.8 / 2026.07.14** である。
+対象図は **Interaction Flow Architecture - Dependency Diagram**。バージョンは **version 3.9 / 2026.12.01** である。
 
 この図は、Interaction Flow Architecture の主要要素間の依存方向を示す依存関係図である。実行順序そのものではなく、`Program`、`SystemFlow Builder Block`、各 Layer、`Domain Block`、`External Block`、Port、外部実体の間で、どの要素がどの抽象・実装・外部資源に依存するかを表している。
 
@@ -24,7 +24,8 @@ This document captures the meaning of `docs/img/src/InteractionFlowArchitecture_
 - 破線矢印は依存を表す。
 - 白抜き矢印は Port の実装を表す。
 - 各レイヤー内での横方向の依存関係は規定しない。
-- `Storage` の対象は `DB`、ファイルシステム、環境設定、個人設定などであり、永続・一時を問わない。
+- StorageはKeyから値を生成・保持する。DB/Fileは記録先の例である。
+- SilentExternalは入力・応答・記録以外の外部連携を担う。
 - 概念上の依存図であり、実際のクラスと 1 対 1 には対応しない。
 - アーキテクチャ上重要な意味を持つ依存のみを示す。
 
@@ -56,7 +57,7 @@ This document captures the meaning of `docs/img/src/InteractionFlowArchitecture_
 - `SystemFlow Layer`: `Interaction` のオーケストレーターであり、システムとユーザーの関係を構築する。
 - `Interaction Layer`: `Function Port` のオーケストレーターであり、システム内部の目的を達成する。
 - `Function Port Layer`: Function のインターフェース。外部機能への依存を抽象化する。
-- `Function External Layer`: 外部依存の機能実装であり、機能のための実際の処理を行う。
+- `Function External Layer`: 必要に応じて外部APIを利用する機能の具体的な実装であり、機能のための実際の処理を行う。
 
 `SystemFlow` は `Interaction` に依存する。`Interaction` は `IOperationPort`、`IReactionPort`、`IStoragePort`、`ISilentExternalPort` に依存する。
 
@@ -79,7 +80,7 @@ This document captures the meaning of `docs/img/src/InteractionFlowArchitecture_
 
 - `Input`: 入力実体。
 - `Output`: 出力実体。
-- `DB / File System`: 永続化または一時保存の対象。
+- `DB / File System`: 記録先の例。Storageの全用途を意味しない。
 - `外部イベント / 外部プロパティ`: ユーザーには直接見えない外部状態やイベント。
 
 ## Ports And Implementations
@@ -88,22 +89,22 @@ This document captures the meaning of `docs/img/src/InteractionFlowArchitecture_
 
 - `IOperationPort`: 仮想入力。
 - `IReactionPort`: 仮想出力。
-- `IStoragePort`: 仮想永続化。
-- `ISilentExternalPort`: 仮想状態変化。
+- `IStoragePort`: 存在管理契約。
+- `ISilentExternalPort`: 外部連携契約。
 
 `Function External Layer` には次の実装がある。
 
 - `Operation`: 入力実体を扱う。
 - `Reaction`: 出力実体を扱う。
-- `Storage`: 永続化実体を扱う。
-- `SilentExternal`: 状態変化実体を扱う。
+- `Storage`: Keyから生成・保持する値を扱う。
+- `SilentExternal`: 入力・応答・記録以外の外部連携先を扱う。
 
 白抜き矢印と具体的な実装ラベルにより、次の Port 実装関係が示されている。
 
 - `Operation` は `IOperationPort` を `入力実装` として実装する。
 - `Reaction` は `IReactionPort` を `出力実装` として実装する。
-- `Storage` は `IStoragePort` を `永続化実装` として実装する。
-- `SilentExternal` は `ISilentExternalPort` を `状態変化実装` として実装する。
+- `Storage` は `IStoragePort` を `存在管理実装` として実装する。
+- `SilentExternal` は `ISilentExternalPort` を `外部連携実装` として実装する。
 
 通常の破線依存により、各実装は対応する外部実体にも依存する。
 

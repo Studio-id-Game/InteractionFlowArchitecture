@@ -8,6 +8,9 @@ Raylib サンプルの API 検証で見つかった、Interaction の Context �
 関連: [サンプルの整合性分析](../../InteractionFlow.Samples.Raylib/ARCHITECTURE_ANALYSIS.md)、
 [Context 引数ジェネレーター計画](./ANALYZER_AND_CONTEXT_GENERATOR_PLAN.md)
 
+現在の採用判断は[設計ガイド](../guides/INTERACTIONFLOW_DESIGN_GUIDE.md)を正本とします。
+型付きAPIの提供は、専用ContextやAccess契約の採用を要求するものではありません。
+
 ## 発見の経緯
 
 `CounterFlowContext` は入力・状態遷移・表示取得のアクセス契約を提供します。

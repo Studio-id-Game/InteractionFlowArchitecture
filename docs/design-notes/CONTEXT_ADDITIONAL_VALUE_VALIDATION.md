@@ -9,6 +9,9 @@ Core の `FlowContext.ValidateAdditionalValue<T>(T value)` として実装済み
 関連: [Interaction の Context 型を引き継ぐ契約の検討](./TYPED_INTERACTION_CONTEXT.md)、
 [文脈値の取得](../api/CONTEXT_VALUES.md)
 
+専用Contextの採用自体は[設計ガイド](../guides/INTERACTIONFLOW_DESIGN_GUIDE.md)に従って判断します。
+本稿のAPI契約は、専用ContextやAccess契約を基本構成として要求しません。
+
 ## 背景
 
 専用 Context が固定されたアクセス契約をプロパティとして提供する場合、

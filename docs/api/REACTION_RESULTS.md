@@ -26,7 +26,9 @@ if (end.HasException) return end; // 失敗した Reaction の結果で終了し
 ```
 
 単純な失敗判定には HasException を使い、連結・回復・失敗の取得には Result を使います。
-サンプルの Interaction が直接受け取った Reaction の失敗は、中断のために例外化せず、その結果を返します。
+単独のReactionの失敗は、中断のためだけに例外化せず、その終了結果を返せます。
+後始末・通知などの失敗が重なる場合の責任は、[設計ガイド](../guides/INTERACTIONFLOW_DESIGN_GUIDE.md#複数の失敗を取りまとめる)を参照してください。
+現行InteractionEndには複数の終了結果を集約するAPIはありません。
 Notepad のキー取得補助は相互作用の終了境界ではなく、Task<Result<ReadKeyValue>> を返す取得処理です。
 成功値は取得済みキー、または中断・候補なし・不正 ID の状況を表します。
 取得処理の失敗は外側の Result に保持し、プロンプトの失敗 Result も再ラップしません。

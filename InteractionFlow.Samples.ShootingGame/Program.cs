@@ -10,6 +10,7 @@ using InteractionFlow.Samples.ShootingGame.Aspects.View.SystemFlows;
 using InteractionFlow.Standard.Builders;
 using InteractionFlow.Standard.ConsoleSystem.Externals;
 using System;
+using System.Runtime.ExceptionServices;
 using System.Threading.Tasks;
 
 namespace InteractionFlow.Samples.ShootingGame
@@ -44,7 +45,8 @@ namespace InteractionFlow.Samples.ShootingGame
 
             var gameLoopTask = gameLoop.ExecuteAsync(context);
 
-            InteractionEnd viewEnd, gameEnd;
+            InteractionEnd? viewEnd = null;
+            InteractionEnd gameEnd;
 
             try
             {
@@ -53,11 +55,12 @@ namespace InteractionFlow.Samples.ShootingGame
             }
             catch (Exception)
             {
-                if (!gameLoopTask.IsCompleted)
-                {
-                    await gameLoopTask;
-                }
+                // Observe the started task even if it has already faulted, keeping the earlier failure.
+                try { await gameLoopTask; }
+                catch { }
 
+                if (viewEnd?.HasException == true)
+                    ExceptionDispatchInfo.Capture(viewEnd.Exception!).Throw();
                 throw;
             }
 

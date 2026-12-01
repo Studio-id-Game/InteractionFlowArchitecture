@@ -41,7 +41,6 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.SystemFlows
 
                     if (stepEnd.HasException)
                     {
-                        timer.Stop();
                         return stepEnd;
                     }
                     else if (next == GameScene.None)
@@ -50,7 +49,6 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.SystemFlows
                     }
                     else if (next == GameScene.ExitGame)
                     {
-                        timer.Stop();
                         return stepEnd;
                     }
                     else if (steps.TryGetValue(next, out var nextStep))
@@ -67,6 +65,7 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.SystemFlows
             }
             finally
             {
+                timer.Stop();
                 controllView?.Write(close: true);
             }
         }

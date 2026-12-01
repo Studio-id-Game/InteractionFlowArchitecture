@@ -34,27 +34,26 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Interactions
             var collisionInfo = context.GetRequired<GameObjectCollisionInfo>();
             var systemControll = context.GetRequired<GameSystemControll>();
 
-            var interval = updateInfo.World.DeltaTime;
-            var ct = context.Cancellation.GetToken();
-            // 終了中の更新は削除の後始末なので、フレーム待機とタイマーの進行を省く。
-            var isExiting = systemControll.IsExiting;
-            var timer = isExiting
-                ? ValueTask.CompletedTask
-                : systemControll.GameSystemTimer.UpdateWaitAsync(interval, ct);
 
+            // 終了中の更新は削除の後始末なので、フレーム待機とタイマーの進行を省く。
             var end = reaction.Update(systemControll, updateInfo, collisionInfo);
+            if (end.HasException)
+                return end;
+
             if (profiler_Objects is not null)
             {
                 using var count = profiler_Objects.CountMeasure();
                 count.Set(gameObjectStorage.GetCountSafe());
             }
 
-            if (!isExiting)
+            if (!systemControll.IsExiting)
             {
                 try
                 {
+                    var interval = updateInfo.World.DeltaTime;
+                    var ct = context.Cancellation.GetToken();
                     using var wait = profiler_Wait?.TimeMeasure() ?? default;
-                    await timer;
+                    await systemControll.GameSystemTimer.UpdateWaitAsync(interval, ct);
                 }
                 catch (OperationCanceledException)
                 {

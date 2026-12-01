@@ -36,6 +36,8 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Externals
             Console.WriteLine($"{SystemName} System Init");
 
             var result = CreateInitObjects(gameObjectStorage, systemControll);
+            if (result.HasError(out _))
+                return GetEnd(result);
 
             if (profiler_Objects is not null)
             {
@@ -92,7 +94,9 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Externals
 
                     if (gameObject.IsCompletelyRemoved)
                     {
-                        gameObjectStorage.RemoveAndDisposeSafe(gameObject.ObjectId);
+                        var result = gameObjectStorage.RemoveAndDisposeSafe(gameObject.ObjectId);
+                        if (result.HasError(out _))
+                            return result;
                     }
                 }
 
@@ -124,6 +128,7 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Externals
 
         public ReactionEnd Update(GameSystemControll systemControll, GameObjectUpdateInfo updateInfo, GameObjectCollisionInfo collisionInfo)
         {
+            ReactionEnd? end = null;
             try
             {
                 additions.Clear();
@@ -136,11 +141,11 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Externals
                     }
                     catch (Exception e)
                     {
-                        return GetEnd(e);
+                        return end = GetEnd(e);
                     }
 
                     // 終了コールバックは実行するが、衝突判定と生成要求の登録は行わない。
-                    return GetEnd(
+                    return end = GetEnd(
                         (@this: this, updateInfo, systemControll).AsResult()
                         .Then(static arg =>
                         {
@@ -169,10 +174,10 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Externals
                     }
                     catch (Exception e)
                     {
-                        return GetEnd(e);
+                        return end = GetEnd(e);
                     }
 
-                    return GetEnd(
+                    return end = GetEnd(
                         (@this: this, updateInfo, collisionInfo).AsResult()
                         .Then(static arg =>
                         {
@@ -195,10 +200,6 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Externals
                     );
                 }
             }
-            catch (Exception e)
-            {
-                return GetEnd(e);
-            }
             finally
             {
                 try
@@ -206,6 +207,7 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.Gameplay.Externals
                     additions.Clear();
                     PostUpdate(gameObjectsCopy, systemControll);
                 }
+                catch when (end is null || end.HasException) { }
                 finally
                 {
                     if (systemControll.IsExitCompleted)

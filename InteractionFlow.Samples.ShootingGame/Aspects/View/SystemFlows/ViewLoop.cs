@@ -19,18 +19,24 @@ namespace InteractionFlow.Samples.ShootingGame.Aspects.View.SystemFlows
             using var viewContext = new FlowContext(context)
                 .With(updateInfo);
 
+            var failed = true;
             try
             {
                 end = await RunAsync(viewContext, updateInfo);
+                failed = end.HasException;
             }
             finally
             {
                 controll?.Write(default, false, false, false, true);
-                var closeEnd = await close.ExecuteAsync(viewContext);
-                if (end is null || !end.HasException)
+                try
                 {
-                    end = closeEnd;
+                    var closeEnd = await close.ExecuteAsync(viewContext);
+                    if (end is null || !end.HasException)
+                    {
+                        end = closeEnd;
+                    }
                 }
+                catch when (failed) { }
             }
 
             return end;

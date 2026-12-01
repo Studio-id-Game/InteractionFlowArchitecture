@@ -11,11 +11,14 @@ using System.Threading.Tasks;
 
 namespace InteractionFlow.Samples.Parrot.Externals
 {
+    /// <summary>メニューと会話の状態変更を適用し、StandardのConsole出力で提示します。</summary>
     internal sealed class ConsoleParrotReaction(IConsoleOutputPort output)
         : Reaction(output), IMenuReaction, IConversationReaction
     {
+        /// <summary>保持する出力状態がないため、追加のリセットは行いません。</summary>
         public override void ForceResetMemoryState() { }
 
+        /// <summary>プリセットと再実行の選択肢、操作方法を表示します。</summary>
         public async ValueTask<ReactionEnd> ShowAsync(ParrotMenu menu, CancellationToken token)
         {
             var text = new StringBuilder("\n# Parrot conversations\n");
@@ -28,6 +31,7 @@ namespace InteractionFlow.Samples.Parrot.Externals
             return await WriteAsync(context, text.ToString(), true, default, token);
         }
 
+        /// <summary>メニューへ選択を適用し、結果の案内を表示します。</summary>
         public async ValueTask<ReactionEnd> SelectAsync(ParrotMenu menu, MenuChoice choice, CancellationToken token)
         {
             token.ThrowIfCancellationRequested();
@@ -35,6 +39,7 @@ namespace InteractionFlow.Samples.Parrot.Externals
             return await WriteAsync(context, menu.Apply(choice), true, default, token);
         }
 
+        /// <summary>挨拶を表示し、成功した場合は入力のプロンプトを表示します。</summary>
         public async ValueTask<ReactionEnd> GreetAsync(ParrotMessage greeting, CancellationToken token)
         {
             using var context = new FlowContext();
@@ -43,6 +48,7 @@ namespace InteractionFlow.Samples.Parrot.Externals
             return await WriteAsync(context, "You: ", false, default, token);
         }
 
+        /// <summary>入力を会話へ反映して応答を表示し、会話が続く場合は次の入力を案内します。出力失敗時は後続へ進みません。</summary>
         public async ValueTask<ReactionEnd> RespondAsync(Conversation conversation, ConversationInput input, CancellationToken token)
         {
             token.ThrowIfCancellationRequested();
@@ -59,6 +65,7 @@ namespace InteractionFlow.Samples.Parrot.Externals
             return await WriteAsync(context, "You: ", false, default, token);
         }
 
+        /// <summary>出力完了まで待機し、成功時は出力前後のキャンセルを確認します。</summary>
         private async ValueTask<ReactionEnd> WriteAsync(IFlowContext context, string text, bool newline,
             ConsoleTextStyle style, CancellationToken token)
         {
@@ -70,6 +77,7 @@ namespace InteractionFlow.Samples.Parrot.Externals
             return end;
         }
 
+        /// <summary>抽象的な表示設定をConsoleの色指定へ変換します。</summary>
         private static ConsoleTextStyle ToConsoleStyle(ResponseStyle style) => style switch
         {
             ResponseStyle.Normal => default,

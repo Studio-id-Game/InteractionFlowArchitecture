@@ -10,11 +10,14 @@ using System.Threading.Tasks;
 
 namespace InteractionFlow.Samples.Parrot.Externals
 {
+    /// <summary>メニューと会話の入力を、Standardの行入力と自動発話へ接続します。</summary>
     internal sealed class ConsoleParrotOperation(IConsoleLineInputPort input)
         : Operation(input), IMenuOperation, IConversationOperation
     {
+        /// <summary>保持する入力状態がないため、追加のリセットは行いません。</summary>
         public override void ForceResetMemoryState() { }
 
+        /// <summary>番号・名前・空入力をメニューの選択へ変換します。空白だけの行またはEOFはアプリの終了要求です。</summary>
         public async ValueTask<MenuChoice> ReadAsync(IReadOnlyList<ConversationPreset> presets, CancellationToken token)
         {
             var text = (await ReadLineAsync(token))?.Trim();
@@ -33,6 +36,7 @@ namespace InteractionFlow.Samples.Parrot.Externals
             return new MenuChoice.Unknown();
         }
 
+        /// <summary>手動入力または0.5秒間隔の自動発話を取得します。手動入力の空白だけの行またはEOFは会話終了を表します。</summary>
         public async ValueTask<ConversationInput> ReadAsync(ConversationInputSource source, CancellationToken token)
         {
             if (source == ConversationInputSource.Automatic)
@@ -46,6 +50,7 @@ namespace InteractionFlow.Samples.Parrot.Externals
             return new(string.IsNullOrWhiteSpace(text) ? null : text);
         }
 
+        /// <summary>Standardの行入力用Contextへキャンセルを接続し、読み取りの終了を待ちます。</summary>
         private async ValueTask<string?> ReadLineAsync(CancellationToken token)
         {
             token.ThrowIfCancellationRequested();

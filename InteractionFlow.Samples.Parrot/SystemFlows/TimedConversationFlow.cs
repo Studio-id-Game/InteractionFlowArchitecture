@@ -7,9 +7,11 @@ using System.Threading.Tasks;
 
 namespace InteractionFlow.Samples.Parrot.SystemFlows
 {
+    /// <summary>共通の会話フローに時間制限を付け、実行終了まで待機します。</summary>
     internal sealed class TimedConversationFlow(ConversationFlow conversationFlow)
         : SystemFlow<IFlowContext>(conversationFlow)
     {
+        /// <summary>設定の期限にキャンセルを予約して会話を実行します。会話の終了結果を返し、Schedulerの失敗は例外として伝播します。</summary>
         protected override async Task<InteractionEnd> ExecuteCoreAsync(IFlowContext context)
         {
             var conversation = context.GetRequired<Conversation>();

@@ -12,8 +12,10 @@ using System.Threading.Tasks;
 
 namespace InteractionFlow.Samples.Parrot
 {
+    /// <summary>ParrotのデータとフローをConsoleの実装へ接続する起動部分です。</summary>
     internal static class Program
     {
+        /// <summary>依存関係とCtrl+Cを接続してアプリを実行し、失敗時は終了コード1を返します。</summary>
         private static async Task<int> Main()
         {
             var builder = new ScopeBuilder();

@@ -48,7 +48,8 @@ namespace InteractionFlow.Samples.Notepad.Tests
             Assert.Equal("本文\nsecond", env.Reaction.Drafts[0].Content.Text);
             Assert.Equal("edited", env.Reaction.Drafts[1].Content.Text);
             Assert.All(env.Reaction.Drafts, draft => Assert.Equal(DraftStatus.Saved, draft.Status));
-            Assert.All(env.Storage.Entries, entry => Assert.True(entry.IsDisposed));
+            Assert.All(env.Storage.Entries, entry => Assert.Null(entry.Value));
+            Assert.Empty(env.Storage);
             Assert.Null(env.State.Session);
             var session = Assert.Single(env.Reaction.Sessions);
             Assert.True(session.IsEnded);
@@ -193,7 +194,7 @@ namespace InteractionFlow.Samples.Notepad.Tests
         }
 
         [Fact]
-        public async Task SwitchingUsersReleasesOldEntriesAndKeysBeforeReadingTheNextLogin()
+        public async Task SwitchingUsersClearsStorageAndReleasesKeysBeforeReadingTheNextLogin()
         {
             var env = Create();
             var bob = new UserId("bob");
@@ -211,7 +212,7 @@ namespace InteractionFlow.Samples.Notepad.Tests
             {
                 if (env.Reaction.Sessions.Count == 0) return;
                 Assert.True(((KeySession)env.Reaction.Sessions[0]).Cleared);
-                Assert.All(env.Storage.Entries, entry => Assert.True(entry.IsDisposed));
+                Assert.All(env.Storage.Entries, entry => Assert.Null(entry.Value));
                 Assert.Empty(env.Storage);
             };
             using var context = new FlowContext().With(env.State);
@@ -245,11 +246,11 @@ namespace InteractionFlow.Samples.Notepad.Tests
         }
 
         [Fact]
-        public async Task CleanupAttemptsSessionReleaseWhenEntryReleaseFailsAndKeepsTheEarlierFailure()
+        public async Task CleanupAttemptsSessionReleaseWhenStorageClearFailsAndKeepsTheEarlierFailure()
         {
             var env = Create();
             env.Storage.Saved.Add(Key, new("title", "text"));
-            env.Storage.ClearFailure = new InvalidOperationException("entry-release");
+            env.Storage.ClearFailure = new InvalidOperationException("storage-clear");
             env.Reaction.FailAt = "edit";
             env.Operation.Actions.Enqueue(NotepadAction.Edit);
             env.Operation.Selections.Enqueue(new(InputIntent.Submit, Key));
@@ -269,7 +270,7 @@ namespace InteractionFlow.Samples.Notepad.Tests
         {
             var env = Create();
             env.Storage.GetOrCreate(Key).ThrowIfError();
-            env.Storage.ClearFailure = new InvalidOperationException("entry-release");
+            env.Storage.ClearFailure = new InvalidOperationException("storage-clear");
             using var context = new FlowContext().With(env.State);
 
             var end = await env.CreateApplication().ExecuteAsync(context);

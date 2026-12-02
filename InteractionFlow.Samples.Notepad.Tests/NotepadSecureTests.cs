@@ -197,18 +197,16 @@ namespace InteractionFlow.Samples.Notepad.Tests
             var bytes = await File.ReadAllBytesAsync(folder.NotePath(Key), Token);
             bytes[^1] ^= 1;
             await File.WriteAllBytesAsync(folder.NotePath(Key), bytes, Token);
+            storage.ClearAndDispose().ThrowIfError();
             Assert.True((await storage.ListAsync(session, Token)).HasValue(out var list));
             Assert.False(Assert.Single(list).Title.IsSuccess);
             Assert.False((await storage.LoadAsync(session, Key, Token)).IsSuccess);
-            Assert.True(storage.Get(Key).HasValue(out var entry));
-            Assert.Equal("original", entry.Content!.Title);
             Assert.True((await storage.DeleteAsync(session, Key, Token)).IsSuccess);
             Assert.False(File.Exists(folder.NotePath(Key)));
-            Assert.Empty(storage);
         }
 
         [Fact]
-        public async Task EncryptionFailureKeepsPersistedBytesAndConfirmedEntryContent()
+        public async Task EncryptionFailureKeepsPersistedBytes()
         {
             using var folder = new SecureFolder();
             using var session = await RegisterAsync(folder.Accounts, Alice);
@@ -221,12 +219,14 @@ namespace InteractionFlow.Samples.Notepad.Tests
 
             Assert.False(result.IsSuccess);
             Assert.Equal(bytes, await File.ReadAllBytesAsync(folder.NotePath(Key), Token));
-            Assert.True(storage.Get(Key).HasValue(out var entry));
-            Assert.Same(original, entry.Content);
+            Assert.True((await storage.LoadAsync(session, Key, Token)).HasValue(out var kept));
+            Assert.Equal(original.Title, kept.Title);
+            Assert.Equal(original.Text, kept.Text);
+            Assert.Same(original, kept);
         }
 
         [Fact]
-        public async Task SecureStartUsesDerivedInputAndCommonEndReleasesEntriesAndKey()
+        public async Task SecureStartUsesDerivedInputAndCommonEndReleasesKey()
         {
             using var folder = new SecureFolder();
             var terminal = new CursorTestTerminal();
@@ -244,6 +244,8 @@ namespace InteractionFlow.Samples.Notepad.Tests
             var session = Assert.IsType<SecureSession>(state.Session);
             using var storage = new SecureNoteStorage(folder.Paths);
             await storage.CreateAsync(session, Key, new("title", "body"), Token);
+            Assert.True(storage.Get(Key).HasValue(out var entry));
+            Assert.NotNull(entry.Value);
 
             var end = await new EndSession(storage, reaction, errors, cancellation).ExecuteAsync(context);
 
@@ -251,7 +253,35 @@ namespace InteractionFlow.Samples.Notepad.Tests
             Assert.True(session.IsEnded);
             Assert.Throws<ObjectDisposedException>(() => _ = session.MasterKey.Length);
             Assert.Null(state.Session);
+            Assert.Null(entry.Value);
             Assert.Empty(storage);
+        }
+
+        [Fact]
+        public async Task SecureCacheRequiresValidSessionAndRetainsContentOnlyUntilClear()
+        {
+            using var folder = new SecureFolder();
+            using var session = await RegisterAsync(folder.Accounts, Alice);
+            using var storage = new SecureNoteStorage(folder.Paths);
+            var content = new NoteContent("confirmed", "body");
+            Assert.True((await storage.CreateAsync(session, Key, content, Token)).IsSuccess);
+            // キャッシュがあれば、セッション中はファイルの再復号を行わない。
+            await File.WriteAllBytesAsync(folder.NotePath(Key), [0xff], Token);
+            Assert.True((await storage.LoadAsync(session, Key, Token)).HasValue(out var cached));
+            Assert.Same(content, cached);
+            Assert.True((await storage.ListAsync(session, Token)).HasValue(out var notes));
+            Assert.True(Assert.Single(notes).Title.HasValue(out var title));
+            Assert.Equal(content.Title, title);
+            using var plain = new NotepadSession(Alice);
+            await Assert.ThrowsAsync<ArgumentException>(() => storage.LoadAsync(plain, Key, Token));
+            session.Dispose();
+            await Assert.ThrowsAsync<ObjectDisposedException>(() => storage.LoadAsync(session, Key, Token));
+
+            storage.ClearAndDispose().ThrowIfError();
+            using var request = new SecureSessionRequest(Alice, new SecretPassword("test-password"));
+            Assert.True((await folder.Accounts.OpenAsync(request, Token)).HasValue(out var reopened));
+            using var reopenedSession = reopened;
+            Assert.False((await storage.LoadAsync(reopened, Key, Token)).IsSuccess);
         }
 
         [Fact]

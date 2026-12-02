@@ -56,10 +56,10 @@ namespace InteractionFlow.Samples.Notepad.Tests
             var namedKey = new NoteKey(named.User, "same");
             Assert.True((await storage.CreateAsync(shared, sharedKey, new("shared", ""), TestContext.Current.CancellationToken)).IsSuccess);
             Assert.True((await storage.CreateAsync(named, namedKey, new("named", ""), TestContext.Current.CancellationToken)).IsSuccess);
-            var sharedEntry = storage.Get(sharedKey);
-            Assert.True(sharedEntry.HasValue(out var entry));
+            Assert.True(storage.Get(sharedKey).HasValue(out var entry));
+            Assert.NotNull(entry.Value);
             storage.ClearAndDispose().ThrowIfError();
-            Assert.True(entry.IsDisposed);
+            Assert.Null(entry.Value);
             Assert.Empty(storage);
             var listed = await storage.ListAsync(shared, TestContext.Current.CancellationToken);
             Assert.True(listed.HasValue(out var list));
@@ -85,7 +85,7 @@ namespace InteractionFlow.Samples.Notepad.Tests
         }
 
         [Fact]
-        public async Task SerializationFailureKeepsExistingBytesAndEntryContentAndDoesNotPublishNewFiles()
+        public async Task SerializationFailureKeepsExistingBytesAndDoesNotPublishNewFiles()
         {
             using var folder = new TestFolder();
             var serializer = new ControlledSerializer();
@@ -103,8 +103,10 @@ namespace InteractionFlow.Samples.Notepad.Tests
             Assert.False(updated.IsSuccess);
             Assert.False(created.IsSuccess);
             Assert.Equal(before, await File.ReadAllBytesAsync(path, TestContext.Current.CancellationToken));
-            Assert.True(storage.Get(Key).HasValue(out var entry));
-            Assert.Same(original, entry.Content);
+            Assert.True((await storage.LoadAsync(session, Key, TestContext.Current.CancellationToken)).HasValue(out var kept));
+            Assert.Equal(original.Title, kept.Title);
+            Assert.Equal(original.Text, kept.Text);
+            Assert.Same(original, kept);
             Assert.Single(Directory.GetFiles(folder.Path, "*", SearchOption.AllDirectories));
         }
 
@@ -123,7 +125,6 @@ namespace InteractionFlow.Samples.Notepad.Tests
             Assert.False((await storage.LoadAsync(session, Key, TestContext.Current.CancellationToken)).IsSuccess);
             Assert.True((await storage.DeleteAsync(session, Key, TestContext.Current.CancellationToken)).IsSuccess);
             Assert.False(File.Exists(path));
-            Assert.Empty(storage);
         }
 
         [Fact]
@@ -166,9 +167,72 @@ namespace InteractionFlow.Samples.Notepad.Tests
 
             Assert.True(cancellation.IsCancellationRequested);
             Assert.True(saved.IsSuccess);
+            Assert.True((await storage.LoadAsync(session, Key, TestContext.Current.CancellationToken)).HasValue(out var loaded));
+            Assert.Equal(content.Title, loaded.Title);
+            Assert.Equal(content.Text, loaded.Text);
+        }
+
+        [Fact]
+        public async Task LoadAndListReuseSessionCacheAndReloadAfterClear()
+        {
+            using var folder = new TestFolder();
+            var serializer = new ControlledSerializer();
+            var files = new NoteFiles(serializer, folder.Path);
+            using var storage = new FileNoteStorage(files);
+            using var session = new NotepadSession(Alice);
+            var token = TestContext.Current.CancellationToken;
+            Assert.True((await storage.CreateAsync(session, Key, new("before", "old body"), token)).IsSuccess);
+            storage.ClearAndDispose().ThrowIfError();
+            Assert.True(storage.GetOrCreate(Key).HasValue(out var entry));
+            Assert.Null(entry.Value);
+            Assert.True((await storage.LoadAsync(session, Key, token)).HasValue(out var before));
+            Assert.Equal("before", before.Title);
+            Assert.Equal(1, serializer.Loads);
+            Assert.Same(before, entry.Value);
+
+            Assert.True((await files.Save(Key, new NoteContent("after", "new body"))).IsSuccess);
+            Assert.True((await storage.LoadAsync(session, Key, token)).HasValue(out var cached));
+            Assert.Same(before, cached);
+            Assert.True((await storage.ListAsync(session, token)).HasValue(out var cachedList));
+            Assert.True(Assert.Single(cachedList).Title.HasValue(out var cachedTitle));
+            Assert.Equal("before", cachedTitle);
+            Assert.Equal(1, serializer.Loads);
+            storage.ClearAndDispose().ThrowIfError();
+            Assert.Null(entry.Value);
+
+            Assert.True((await storage.LoadAsync(session, Key, token)).HasValue(out var after));
+            Assert.Equal("after", after.Title);
+            Assert.Equal("new body", after.Text);
+            Assert.True((await storage.ListAsync(session, token)).HasValue(out var notes));
+            Assert.True(Assert.Single(notes).Title.HasValue(out var title));
+            Assert.Equal("after", title);
+            Assert.Equal(2, serializer.Loads);
+        }
+
+        [Fact]
+        public async Task FailedLoadCanBeRetriedAndSuccessfulUpdateAndDeleteKeepCacheConsistent()
+        {
+            using var folder = new TestFolder();
+            var files = new NoteFiles(new NoteTextSerializer(), folder.Path);
+            using var storage = new FileNoteStorage(files);
+            using var session = new NotepadSession(Alice);
+            var token = TestContext.Current.CancellationToken;
+            Assert.False((await storage.LoadAsync(session, Key, token)).IsSuccess);
             Assert.True(storage.Get(Key).HasValue(out var entry));
-            Assert.Same(content, entry.Content);
-            Assert.True((await storage.LoadAsync(session, Key, TestContext.Current.CancellationToken)).IsSuccess);
+            Assert.Null(entry.Value);
+            Assert.True((await files.Save(Key, new NoteContent("initial", "body"))).IsSuccess);
+            Assert.True((await storage.LoadAsync(session, Key, token)).IsSuccess);
+            var updated = new NoteContent("updated", "changed");
+
+            Assert.True((await storage.UpdateAsync(session, Key, updated, token)).IsSuccess);
+
+            Assert.Same(updated, entry.Value);
+            Assert.True((await storage.LoadAsync(session, Key, token)).HasValue(out var cached));
+            Assert.Same(updated, cached);
+            Assert.True((await storage.DeleteAsync(session, Key, token)).IsSuccess);
+            Assert.Null(entry.Value);
+            Assert.False(storage.ContainsKey(Key));
+            Assert.False((await storage.LoadAsync(session, Key, token)).IsSuccess);
         }
 
         [Fact]
@@ -257,6 +321,7 @@ namespace InteractionFlow.Samples.Notepad.Tests
         {
             private readonly NoteTextSerializer serializer = new();
             public bool Fail { get; set; }
+            public int Loads { get; private set; }
             public Action? DuringSerialize { get; init; }
             public override async Task<Result<Stream>> Serialize(Result<NoteContent> value, Result<Stream> data)
             {
@@ -269,7 +334,10 @@ namespace InteractionFlow.Samples.Notepad.Tests
                 return await serializer.Serialize(value, data);
             }
             public override Task<Result<NoteContent>> Deserialize(Result<Stream> data, Result<NoteContent> value)
-                => serializer.Deserialize(data, value);
+            {
+                Loads++;
+                return serializer.Deserialize(data, value);
+            }
         }
     }
 }

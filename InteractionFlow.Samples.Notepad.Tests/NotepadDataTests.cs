@@ -70,15 +70,5 @@ namespace InteractionFlow.Samples.Notepad.Tests
             Assert.Throws<InvalidOperationException>(() => state.BeginSession(another));
         }
 
-        [Fact]
-        public void EntryIsGeneratedWithoutContentAndDisposalDoesNotRetainIt()
-        {
-            var entry = new NoteEntry(new NoteKey(UserId.Public, "note"));
-            Assert.Null(entry.Content);
-            entry.AcceptPersistedContent(new("title", "text"));
-            entry.Dispose();
-            Assert.Null(entry.Content);
-            Assert.Throws<ObjectDisposedException>(() => entry.AcceptPersistedContent(new("", "")));
-        }
     }
 }

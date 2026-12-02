@@ -1,5 +1,7 @@
+using InteractionFlow.Core.Entities.Architectures;
 using InteractionFlow.Core.Entities.Contexts;
 using InteractionFlow.Core.Externals;
+using InteractionFlow.Core.ExternalPorts;
 using InteractionFlow.Core.ResultAPI.Entities;
 using InteractionFlow.Samples.Notepad.Core.Entities;
 using InteractionFlow.Samples.Notepad.Core.ExternalPorts;
@@ -162,11 +164,13 @@ namespace InteractionFlow.Samples.Notepad.Tests
             }
         }
 
-        public sealed class Notes : Storage<NoteKey, NoteEntry>, INoteStorage
+        public sealed class Notes : Storage<NoteKey, PersistentEntry<NoteKey, NoteContent>>, INoteStorage
         {
-            // 永続データの代役。Storageのメモリ登録とは別に保持する。
+            // 永続データの代役。解放しても保存内容は残す。
             public Dictionary<NoteKey, NoteContent> Saved { get; } = new();
-            public List<NoteEntry> Entries { get; } = new();
+            public List<PersistentEntry<NoteKey, NoteContent>> Entries { get; } = new();
+            private readonly SavedNotes files;
+            public Notes() => files = new(this);
             public List<UserId> ListedUsers { get; } = new();
             public int Writes { get; private set; }
             public int Deletes { get; private set; }
@@ -174,11 +178,11 @@ namespace InteractionFlow.Samples.Notepad.Tests
             public Exception? LoadFailure { get; set; }
             public Exception? ListFailure { get; set; }
             public Exception? ClearFailure { get; set; }
-            public override Result<NoteKey> GetKey(IFlowContext context) => new InvalidOperationException("Explicit key required.");
-            protected override Result CanRemoveValue(NoteKey key, NoteEntry value) => ClearFailure is null ? Result.Success : ClearFailure;
-            protected override Result<NoteEntry> CreateNewValue(NoteKey key)
+            protected override Result CanRemoveValue(NoteKey key, PersistentEntry<NoteKey, NoteContent> value)
+                => ClearFailure is null ? Result.Success : ClearFailure;
+            protected override Result<PersistentEntry<NoteKey, NoteContent>> CreateNewValue(NoteKey key)
             {
-                var entry = new NoteEntry(key);
+                var entry = new PersistentEntry<NoteKey, NoteContent>(key, null);
                 Entries.Add(entry);
                 return entry;
             }
@@ -196,14 +200,13 @@ namespace InteractionFlow.Samples.Notepad.Tests
                 session.EnsureAccess(key);
                 return Task.FromResult<Result<bool>>(Saved.ContainsKey(key));
             }
-            public Task<Result<NoteContent>> LoadAsync(NotepadSession session, NoteKey key, CancellationToken token)
+            public async Task<Result<NoteContent>> LoadAsync(NotepadSession session, NoteKey key, CancellationToken token)
             {
                 session.EnsureAccess(key);
-                if (LoadFailure != null) return Task.FromResult<Result<NoteContent>>(LoadFailure);
-                if (!Saved.TryGetValue(key, out var content)) return Task.FromResult<Result<NoteContent>>(new InvalidOperationException("Missing"));
-                GetOrCreate(key).HasValue(out var entry);
-                entry!.AcceptPersistedContent(content);
-                return Task.FromResult<Result<NoteContent>>(content);
+                var acquired = GetOrCreate(key);
+                if (!acquired.HasValue(out var entry)) return acquired.Error!;
+                if (entry.Value is { } cached) return cached;
+                return await entry.Load(files);
             }
             public Task<Result> CreateAsync(NotepadSession session, NoteKey key, NoteContent content, CancellationToken token)
                 => Write(session, key, content, create: true);
@@ -215,10 +218,9 @@ namespace InteractionFlow.Samples.Notepad.Tests
                 Writes++;
                 if (FailSaves-- > 0) return Task.FromResult<Result>(new InvalidOperationException("save failed"));
                 if (Saved.ContainsKey(key) == create) return Task.FromResult<Result>(new InvalidOperationException("existence mismatch"));
-                Saved[key] = content;
-                GetOrCreate(key).HasValue(out var entry);
-                entry!.AcceptPersistedContent(content);
-                return Task.FromResult(Result.Success);
+                var acquired = GetOrCreate(key);
+                if (!acquired.HasValue(out var entry)) return Task.FromResult<Result>(acquired.Error!);
+                return entry.SaveAndUpdate(files, content);
             }
             public Task<Result> DeleteAsync(NotepadSession session, NoteKey key, CancellationToken token)
             {
@@ -228,6 +230,26 @@ namespace InteractionFlow.Samples.Notepad.Tests
                 if (ContainsKey(key)) RemoveAndDispose(key).ThrowIfError();
                 return Task.FromResult(Result.Success);
             }
+        }
+
+        private sealed class SavedNotes(Notes owner) : IPersistencePort<NoteKey, NoteContent>
+        {
+            public ReadOnlyMemory<IDependencyNode> Dependency => ReadOnlyMemory<IDependencyNode>.Empty;
+            public Task<Result<NoteContent>> Load(NoteKey key, Result<NoteContent> oldValue)
+            {
+                if (owner.LoadFailure != null) return Task.FromResult<Result<NoteContent>>(owner.LoadFailure);
+                return Task.FromResult<Result<NoteContent>>(owner.Saved.TryGetValue(key, out var content)
+                    ? content : new InvalidOperationException("Missing"));
+            }
+            public Task<Result> Save(NoteKey key, Result<NoteContent> value)
+            {
+                if (!value.HasValue(out var content)) return Task.FromResult<Result>(value.Error!);
+                owner.Saved[key] = content;
+                return Task.FromResult(Result.Success);
+            }
+            public Task<Result> Delete(NoteKey key) => throw new NotSupportedException();
+            public Task<Result> Exists(NoteKey key) => throw new NotSupportedException();
+            public Task<Result<NoteKey[]>> GetAllIds() => throw new NotSupportedException();
         }
 
         public sealed class Errors : ExceptionHandling

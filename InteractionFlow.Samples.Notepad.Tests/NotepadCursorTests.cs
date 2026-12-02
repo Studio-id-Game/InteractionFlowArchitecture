@@ -44,7 +44,8 @@ namespace InteractionFlow.Samples.Notepad.Tests
             Assert.Equal("Title!", env.Storage.Saved[Key].Title);
             Assert.Equal("本文", env.Storage.Saved[Key].Text);
             Assert.Equal(2, env.Storage.Writes);
-            Assert.All(env.Storage.Entries, entry => Assert.True(entry.IsDisposed));
+            Assert.All(env.Storage.Entries, entry => Assert.Null(entry.Value));
+            Assert.Empty(env.Storage);
             Assert.Empty(terminal.Keys.Queue);
             Assert.Empty(terminal.State.Notes);
         }

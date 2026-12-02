@@ -1,5 +1,6 @@
-using InteractionFlow.Core.Externals;
 using InteractionFlow.Core.Entities.Architectures;
+using InteractionFlow.Core.Externals;
+using InteractionFlow.Core.ExternalPorts;
 using InteractionFlow.Core.ResultAPI.Entities;
 using InteractionFlow.Samples.Notepad.Core.Entities;
 using InteractionFlow.Samples.Notepad.Core.ExternalPorts;
@@ -12,17 +13,20 @@ using System.Threading.Tasks;
 
 namespace InteractionFlow.Samples.Notepad.Default.Externals
 {
-    /// <summary>保存済みノートと、セッション中のEntryの所有を管理します。操作は逐次実行します。</summary>
-    public abstract class FileNoteStorageBase(params IDependencyNode[] dependency) : Storage<NoteKey, NoteEntry>(null, dependency), INoteStorage
+    /// <summary>保存済みノートとセッション中の確定内容のキャッシュを管理します。操作は逐次実行します。</summary>
+    public abstract class FileNoteStorageBase(params IDependencyNode[] dependency)
+        : Storage<NoteKey, PersistentEntry<NoteKey, NoteContent>>(null, dependency), INoteStorage
     {
+        /// <summary>キャッシュは永続データを削除せずいつでも解放できます。</summary>
+        protected override Result CanRemoveValue(NoteKey key, PersistentEntry<NoteKey, NoteContent> value) => Result.Success;
+        /// <summary>Keyから未取得のEntryを生成します。保存済みノートの作成や読み込みは行いません。</summary>
+        protected override Result<PersistentEntry<NoteKey, NoteContent>> CreateNewValue(NoteKey key)
+            => new PersistentEntry<NoteKey, NoteContent>(key, null);
+
         /// <summary>有効なセッションに対応する永続化実装を取得します。派生型はセッションの種類も検証します。</summary>
         protected abstract FilePersistence<NoteKey, NoteContent> GetFiles(NotepadSession session);
-        /// <summary>メモリ上のEntryは、永続データを削除せずいつでも解放できます。</summary>
-        protected override Result CanRemoveValue(NoteKey key, NoteEntry value) => Result.Success;
-        /// <summary>Keyだけから、まだ内容を取得していないEntryを生成します。</summary>
-        protected override Result<NoteEntry> CreateNewValue(NoteKey key) => new NoteEntry(key);
 
-        /// <summary>保存ファイルからユーザーの一覧を作ります。個々の読み込み失敗は項目に保持します。</summary>
+        /// <summary>保存済みのIDと、取得済みならキャッシュされた内容から一覧を作ります。個々の読み込み失敗は項目に保持します。</summary>
         public async Task<Result<NoteSummary[]>> ListAsync(NotepadSession session, CancellationToken token)
         {
             session.EnsureActive();
@@ -35,7 +39,7 @@ namespace InteractionFlow.Samples.Notepad.Default.Externals
             for (var index = 0; index < owned.Length; index++)
             {
                 token.ThrowIfCancellationRequested();
-                var loaded = await files.Load(owned[index], new InvalidOperationException("No cached content."));
+                var loaded = await LoadCachedAsync(files, owned[index], token);
                 Result<string> title = loaded.HasValue(out var content) ? content.Title : loaded.Error!;
                 summaries[index] = new NoteSummary(owned[index], title);
             }
@@ -62,22 +66,27 @@ namespace InteractionFlow.Samples.Notepad.Default.Externals
             return exists.Error;
         }
 
-        /// <summary>読み込み成功後だけEntryの確定内容を更新します。</summary>
+        /// <summary>取得済みの内容を返します。未取得の場合は保存内容を読み込んでキャッシュします。</summary>
         public async Task<Result<NoteContent>> LoadAsync(NotepadSession session, NoteKey key, CancellationToken token)
         {
             session.EnsureAccess(key);
             token.ThrowIfCancellationRequested();
             var files = GetFiles(session);
+            return await LoadCachedAsync(files, key, token);
+        }
+
+        private async Task<Result<NoteContent>> LoadCachedAsync(FilePersistence<NoteKey, NoteContent> files,
+            NoteKey key, CancellationToken token)
+        {
             var acquired = GetOrCreate(key);
             if (!acquired.HasValue(out var entry)) return acquired.Error!;
-            if (entry.IsDisposed) throw new ObjectDisposedException(nameof(NoteEntry));
-            var loaded = await files.Load(key, new InvalidOperationException("Read persisted content."));
+            if (entry.Value is { } cached) return cached;
+            var loaded = await entry.Load(files);
             token.ThrowIfCancellationRequested();
-            if (loaded.HasValue(out var content)) entry.AcceptPersistedContent(content);
             return loaded;
         }
 
-        /// <summary>未保存のIDに新規作成し、保存成功後だけ確定内容を反映します。</summary>
+        /// <summary>未保存のIDに新規作成します。</summary>
         public Task<Result> CreateAsync(NotepadSession session, NoteKey key, NoteContent content, CancellationToken token)
             => SaveAsync(session, key, content, create: true, token);
 
@@ -91,18 +100,16 @@ namespace InteractionFlow.Samples.Notepad.Default.Externals
             var existence = await ExistsAsync(session, key, token);
             if (!existence.HasValue(out var exists)) return existence.Error!;
             if (exists == create) return new InvalidOperationException(create ? "That note already exists." : "That note no longer exists.");
-            var acquired = GetOrCreate(key);
-            if (!acquired.HasValue(out var entry)) return acquired.Error!;
-            if (entry.IsDisposed) throw new ObjectDisposedException(nameof(NoteEntry));
             token.ThrowIfCancellationRequested();
             var files = GetFiles(session);
-            var saved = await files.Save(key, content);
+            var acquired = GetOrCreate(key);
+            if (!acquired.HasValue(out var entry)) return acquired.Error!;
+            var saved = await entry.SaveAndUpdate(files, content);
             // Saveはキャンセル不能なI/O。完了後の通知では成立済みの保存を取り消さない。
-            if (saved.IsSuccess) entry.AcceptPersistedContent(content);
             return saved;
         }
 
-        /// <summary>存在を確認して削除し、成功後にメモリのEntryを解除します。</summary>
+        /// <summary>永続データの削除成功後にキャッシュを解除・破棄します。</summary>
         public async Task<Result> DeleteAsync(NotepadSession session, NoteKey key, CancellationToken token)
         {
             var existence = await ExistsAsync(session, key, token);
@@ -110,8 +117,10 @@ namespace InteractionFlow.Samples.Notepad.Default.Externals
             if (!exists) return new InvalidOperationException("That note no longer exists.");
             token.ThrowIfCancellationRequested();
             var files = GetFiles(session);
-            var deleted = await files.Delete(key);
-            if (deleted.IsSuccess && ContainsKey(key)) RemoveAndDispose(key).ThrowIfError();
+            var acquired = GetOrCreate(key);
+            if (!acquired.HasValue(out var entry)) return acquired.Error!;
+            var deleted = await entry.DeleteAndReset(files);
+            if (deleted.IsSuccess) RemoveAndDispose(key).ThrowIfError();
             return deleted;
         }
     }

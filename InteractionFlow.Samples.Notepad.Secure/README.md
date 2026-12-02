@@ -41,6 +41,8 @@ Ctrl+Cの接続、入力中のキャンセル、行入力でEnterが必要にな
 | `EncryptedNoteSerializer` | ファイルごとの鍵導出、AES-GCMの暗号化・復号・認証、平文バッファの消去 |
 
 Coreのデータ・Port契約・フローは変更していません。Secure版はDefault版を参照して具体実装を再利用します。
+起動オプションとメニュー・編集UIの登録には、Defaultと共通のNotepadConsoleStartup・NotepadConsoleProfileを使います。
+SecureのProgramは認証・暗号化保存を登録し、実行スコープの生成・破棄を担当します。
 FileNoteStorageBase基底を通じて、通常版とSecure版で保存・失敗の契約を共有します。ノートの確定内容はPersistentEntryにセッション中だけキャッシュし、切り替え・終了時に参照を解除します。
 Secure版では通常のNotepadSessionを拒否し、有効なSecureSessionだけを使います。
 暗号化処理はその呼び出しのセッションを明示的に受け取ります。現在の鍵を共有の可変フィールドへ切り替える構成にはしていません。

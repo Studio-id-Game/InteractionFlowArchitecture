@@ -344,6 +344,21 @@ namespace InteractionFlow.Samples.Notepad.Tests
             Assert.False(File.Exists(folder.NotePath(Key)));
         }
 
+        [Theory]
+        [InlineData("--line", 0)]
+        [InlineData("--auto", 0)]
+        [InlineData("--cursor", 2)]
+        [InlineData("--unknown", 2)]
+        public async Task SecureProcessUsesSharedUiOptionsAndItsOwnUsageName(string argument, int exitCode)
+        {
+            using var folder = new SecureFolder();
+
+            var result = await RunAsync(folder.Root, "", argument);
+
+            Assert.Equal(exitCode, result.Code);
+            Assert.Contains(exitCode == 0 ? "Secure user ID" : argument == "--cursor" ? "interactive terminal" : "Usage: Notepad.Secure", result.Output);
+        }
+
         private static async Task<SecureSession> RegisterAsync(SecureAccounts accounts, UserId user)
         {
             using var request = new SecureSessionRequest(user, new SecretPassword("test-password"), new SecretPassword("test-password"));
@@ -352,7 +367,7 @@ namespace InteractionFlow.Samples.Notepad.Tests
             return session;
         }
 
-        private static async Task<(int Code, string Output)> RunAsync(string root, string text)
+        private static async Task<(int Code, string Output)> RunAsync(string root, string text, params string[] arguments)
         {
             var start = new ProcessStartInfo("dotnet")
             {
@@ -361,7 +376,8 @@ namespace InteractionFlow.Samples.Notepad.Tests
                 StandardErrorEncoding = Encoding.UTF8, UseShellExecute = false, CreateNoWindow = true
             };
             start.ArgumentList.Add(typeof(SecureAccounts).Assembly.Location);
-            start.ArgumentList.Add("--line");
+            if (arguments.Length == 0) start.ArgumentList.Add("--line");
+            else foreach (var argument in arguments) start.ArgumentList.Add(argument);
             start.Environment["INTERACTIONFLOW_NOTEPAD_ROOT"] = root;
             using var process = Process.Start(start)!;
             var output = process.StandardOutput.ReadToEndAsync(Token);

@@ -1,7 +1,12 @@
 using InteractionFlow.Core.Entities.Contexts;
 using InteractionFlow.Core.ResultAPI.Entities;
 using InteractionFlow.Samples.Notepad.Core.Entities;
+using InteractionFlow.Samples.Notepad.Core.ExternalPorts;
+using InteractionFlow.Samples.Notepad.Default.Builders;
 using InteractionFlow.Samples.Notepad.Default.Externals;
+using InteractionFlow.Standard.Builders;
+using InteractionFlow.Standard.ConsoleSystem.ExternalPorts;
+using Microsoft.Extensions.DependencyInjection;
 using System;
 using System.Diagnostics;
 using System.IO;
@@ -16,6 +21,42 @@ namespace InteractionFlow.Samples.Notepad.Tests
     {
         private static readonly UserId Alice = new("alice");
         private static readonly NoteKey Key = new(Alice, "note");
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void ConsoleProfileResolvesMatchingUiAndSharesConsoleDependencies(bool cursor)
+        {
+            var builder = new ScopeBuilder();
+            builder.Apply(new NotepadConsoleProfile(cursor));
+            using var scope = builder.BuildScope();
+
+            var operation = scope.GetRequiredService<IMenuOperation>();
+            var reaction = scope.GetRequiredService<IMenuReaction>();
+
+            var noteOperation = scope.GetRequiredService<INoteOperation>();
+            var noteReaction = scope.GetRequiredService<INoteReaction>();
+            var output = scope.GetRequiredService<IConsoleOutputPort>();
+            Assert.Contains(output, operation.Dependency.ToArray());
+            Assert.Contains(output, reaction.Dependency.ToArray());
+            if (cursor)
+            {
+                Assert.IsType<CursorNotepadOperation>(operation);
+                Assert.IsType<CursorNotepadReaction>(reaction);
+                Assert.IsType<CursorNotepadOperation>(noteOperation);
+                Assert.IsType<CursorNotepadReaction>(noteReaction);
+                var frame = scope.GetRequiredService<CursorConsoleFrame>();
+                Assert.Contains(frame, noteOperation.Dependency.ToArray());
+                Assert.Contains(frame, noteReaction.Dependency.ToArray());
+            }
+            else
+            {
+                Assert.IsType<ConsoleNotepadOperation>(operation);
+                Assert.IsType<ConsoleNotepadReaction>(reaction);
+                Assert.IsType<ConsoleNotepadOperation>(noteOperation);
+                Assert.IsType<ConsoleNotepadReaction>(noteReaction);
+            }
+        }
 
         [Fact]
         public async Task SerializerRoundTripsUnicodeAndLeavesBorrowedStreamsOpen()

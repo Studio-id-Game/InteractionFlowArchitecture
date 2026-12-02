@@ -92,6 +92,9 @@ Ctrl+Cは編集中では取消、メニューでは終了です。
 | `Program` | Functionと共通InteractionのDI登録、最初の状態とFlowContext、Ctrl+C、起動と終了コード |
 
 UIの選択はProgramでOperationとReactionの登録を組として差し替えます。
+NotepadConsoleStartupが文字コード・起動引数・リダイレクト時のUI選択を共通化し、
+NotepadConsoleProfileがConsoleの標準接続・メニューと編集UI・共通Interactionを登録します。
+セッション開始とノート保存の実装、実行スコープの生成・破棄は各Programが担当します。
 カーソル版の両Functionは、同じスコープのCursorConsoleStateで編集中のカーソル・表示範囲を共有します。
 一覧データは各Portの引数で受け取り、CursorConsoleStateには保持しません。
 一覧の初期提示と入力中の再描画はCursorConsoleSelectionを使い、選択マーク・ラベル・操作案内を揃えます。

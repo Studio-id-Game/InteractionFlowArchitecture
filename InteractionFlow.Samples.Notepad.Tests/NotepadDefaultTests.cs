@@ -200,6 +200,19 @@ namespace InteractionFlow.Samples.Notepad.Tests
             Assert.Empty(Directory.GetFiles(folder.Path, "*.note", SearchOption.AllDirectories));
         }
 
+        [Theory]
+        [InlineData("--line", 0)]
+        [InlineData("--auto", 0)]
+        [InlineData("--cursor", 2)]
+        [InlineData("--unknown", 2)]
+        public async Task ProcessSelectsTheRequestedUiAndRejectsCursorOnRedirectedStreams(string argument, int exitCode)
+        {
+            using var folder = new TestFolder();
+            var result = await RunAsync(folder.Path, "", argument);
+            Assert.Equal(exitCode, result.ExitCode);
+            Assert.Contains(exitCode == 0 ? "User ID" : argument == "--cursor" ? "interactive terminal" : "Usage:", result.Output);
+        }
+
         private static async Task<(int ExitCode, string Output)> RunAsync(string root, string input, params string[] arguments)
         {
             var assembly = typeof(NoteFiles).Assembly.Location;

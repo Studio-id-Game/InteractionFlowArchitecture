@@ -904,7 +904,7 @@ Interaction Flow Architecture の C# ライブラリでは、アーキテクチ�
 | [HelloDoor.Lock](./InteractionFlow.Samples.HelloDoor.Lock) | `HelloDoor` にロック状態と操作を追加する | 既存のInteractionとSystemFlowを再利用した、State・Commandの継承による状態と操作語彙の拡張 |
 | [Parrot](./InteractionFlow.Samples.Parrot) | 設定の異なる会話を共通フローで実行する | データとPort契約を先に設計する構成、入力方法と表示の差し替え、前回選択、時間制限 |
 | [Notepad.Core](./InteractionFlow.Samples.Notepad.Core) | 通常版・Secure版で共有するデータとフローを定義する | セッション・ノート・下書きの規則、Port契約、共通のInteraction・SystemFlow |
-| [Notepad.Default](./InteractionFlow.Samples.Notepad.Default) | 共通設計に通常版のFunction実装を接続する | Consoleの行入力、下書き編集、ユーザー別のファイル保存、Entryの寿命管理 |
+| [Notepad.Default](./InteractionFlow.Samples.Notepad.Default) | 共通設計に通常版のFunction実装を接続する | 行入力版とカーソル版のFunction差し替え、下書き編集、ユーザー別のファイル保存、Entryの寿命管理 |
 | [Notepad.Secure](./InteractionFlow.Samples.Notepad.Secure) | 共通設計に認証・暗号化を伴うFunction実装を接続する | 刷新中。ProgramのMainは空 |
 | [Raylib Counter](./InteractionFlow.Samples.Raylib/README.md) | 小さなカウンターを描画する | フレーム単位の入力・描画とバックグラウンドの非同期フローの接続、停止と合流 |
 | [EscapeGame](./InteractionFlow.Samples.EscapeGame) | ターン制ゲームと描画を並行実行する | 役割別Context契約と名前空間、共有状態と実行スコープ、提示完了待機、ポーズ・再開、停止・合流 |

@@ -11,7 +11,20 @@ Consoleの入力と応答、ユーザー別のファイル保存を実装しま�
 dotnet run --project InteractionFlow.Samples.Notepad.Default
 ```
 
-入力・出力はUTF-8です。対話端末・リダイレクト入力ともに行入力で操作します。
+入力・出力はUTF-8です。既定の`--auto`では、対話端末はカーソル版、入力または出力のリダイレクト時は行入力版を選びます。
+
+```powershell
+# 行入力版へ差し替える
+dotnet run --project InteractionFlow.Samples.Notepad.Default -- --line
+
+# カーソル版へ差し替える
+dotnet run --project InteractionFlow.Samples.Notepad.Default -- --cursor
+```
+
+明示した`--cursor`は、リダイレクト時には案内して終了コード2を返します。
+どちらの版も同じCoreのデータ・Port契約・Interaction・SystemFlowと、同じ保存処理を使います。
+
+### 行入力版
 
 1. ユーザーIDを入力します。空行はPublic、`/exit`またはEOFは終了です。
 2. メニューは番号または名前を入力します。`1`/`list`、`2`/`create`、`3`/`edit`、`4`/`delete`、`5`/`switch`、`0`/`exit`です。
@@ -36,16 +49,51 @@ IDは前後の空白を除き、小文字へ統一します。英字・数字・
 タイトルは改行なしの200文字以内、本文は1,048,576文字以内です（UTF-16コード単位）。
 本文の改行はLFへ統一します。保存済みノートは、下書きの編集・取消だけでは変わりません。
 
+### カーソル版
+
+ログインと新規ノートIDは行入力です。メニュー・既存ノート・削除確認は矢印キーで選択し、Enterで確定します。
+Home / End、PageUp / PageDownも使用できます。削除確認の初期値はNoです。
+一覧は矢印キーでスクロールして、EnterまたはEscでメニューへ戻ります。
+
+編集画面の`T |`はタイトル、それ以降の`  |`は本文です。文字を直接入力して編集します。
+
+| キー | 操作 |
+| --- | --- |
+| 左右・上下 | 文字要素単位・行単位の移動 |
+| Home / End | 行頭・行末へ移動 |
+| Ctrl+Home / Ctrl+End | タイトル先頭・本文末尾へ移動 |
+| PageUp / PageDown | 表示行数分を移動 |
+| Enter | 本文を改行。タイトルでは本文の先頭へ移動 |
+| Backspace / Delete | 文字要素を削除。本文の行境界では行を結合 |
+| Tab | 空白4文字を挿入 |
+| F2 / Ctrl+S | 保存。失敗時は下書きとカーソル位置を維持して編集へ戻る |
+| Esc | 下書きを破棄してメニューへ戻る。メニューではアプリ終了 |
+| Ctrl+Q | 下書きを破棄してアプリ終了。ノート選択・削除確認・一覧でも使用可能 |
+
+タイトルと本文は、Backspace / Deleteで結合しません。画面外の行・長い行は縦横にスクロールします。
+カーソル版では`/save`などの行入力用コマンドも通常の文字列として入力できます。
+Ctrl+Cは編集中では取消、メニューでは終了です。
+端末は24列・8行以上で使用してください。Ctrl+Sを端末が捕捉する場合はF2を使用します。
+日本語・絵文字・結合文字の幅を文字要素単位で概算します。一部の文字の実際の幅は端末設定によって異なります。
+
 ## 実装と保存契約
 
 | 実装 | 担当 |
 | --- | --- |
 | `ConsoleNotepadOperation` | Standardの行入力から、ユーザー・操作・対象・編集コマンドを取得 |
 | `ConsoleNotepadReaction` | Coreの規則による状態反映と、StandardによるConsole出力 |
+| `CursorNotepadOperation` / `CursorNotepadReaction` | 行入力版を継承し、選択・編集・描画をキー入力とカーソル制御へ差し替える |
+| `CursorConsoleState` / `CursorEditCommand` | 内容を変更する前のキー変換と、反映成功後のカーソル・表示範囲の管理 |
+| `CursorConsoleFrame` | Standardの画面・出力・環境Portによる描画。失敗時は後続の描画・キー入力を停止 |
 | `FileNoteStorage` | KeyからのEntry生成・所有、一覧、存在確認、読み込み、作成・更新・削除 |
 | `NoteFiles` | Keyとパスの変換、Standard FilePersistenceへの接続 |
 | `NoteTextSerializer` | 先頭行をタイトル、残りを本文とするテキスト変換。借りたStreamを閉じない |
 | `Program` | Functionと共通InteractionのDI登録、最初の状態とFlowContext、Ctrl+C、起動と終了コード |
+
+UIの選択はProgramでOperationとReactionの登録を組として差し替えます。
+カーソル版の両Functionは、同じスコープのCursorConsoleStateを共有します。
+CursorEditCommandはCoreのEditCommandを継承し、内容変更は既存のSetTitle / SetTextへ委譲します。
+カーソル移動やスクロールをCoreへ追加せず、内容の検証に成功した場合だけ端末側のカーソルも進めます。
 
 既定の保存先は作業ディレクトリ配下の`NotepadData-v3/default`です。
 環境変数`INTERACTIONFLOW_NOTEPAD_ROOT`を設定すると、そのディレクトリ配下の`default`を使います。
@@ -74,4 +122,7 @@ dotnet test InteractionFlow.Samples.Notepad.Tests/InteractionFlow.Samples.Notepa
 共通フローのテストに加え、実ファイルで作成・更新の存在条件、ユーザー分離、読み込み不能、
 途中の変換失敗による既存ファイル・Entryの保持、キャンセルと保存完了の関係を検証します。
 実プロセスではCRUD・再起動・ユーザー切り替え・日本語と絵文字・本文のEOF破棄を確認します。
-実端末のIMEとCtrl+Cのイベント配送は、このリダイレクト入力のテストとは別の確認対象です。
+カーソル版はPortを差し替え、共通フローでの作成・編集、文字要素の移動・削除、上下・左右のスクロールとサイズ変更、
+保存失敗時の再試行、描画失敗後の入力停止、キャンセル完了までの待機を検証します。
+疑似端末では矢印選択、日本語入力、移動・削除、Escによる破棄とメニュー復帰・終了を確認しています。
+実端末のIMEとCtrl+Cのイベント配送は、これらのテストとは別の確認対象です。

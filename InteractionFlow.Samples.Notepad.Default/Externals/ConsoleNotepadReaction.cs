@@ -1,4 +1,5 @@
 using InteractionFlow.Core.Entities.Contexts;
+using InteractionFlow.Core.Entities.Architectures;
 using InteractionFlow.Core.Externals;
 using InteractionFlow.Core.ResultAPI.Entities;
 using InteractionFlow.Samples.Notepad.Core.Entities;
@@ -12,8 +13,8 @@ using System.Threading.Tasks;
 namespace InteractionFlow.Samples.Notepad.Default.Externals
 {
     /// <summary>入力をCoreのデータ規則へ適用し、結果をStandardのConsole出力へ接続します。</summary>
-    public sealed class ConsoleNotepadReaction(IConsoleOutputPort output)
-        : Reaction(output), ISessionReaction, IMenuReaction, INoteReaction
+    public class ConsoleNotepadReaction(IConsoleOutputPort output, params IDependencyNode[] dependency)
+        : Reaction([output, .. dependency]), ISessionReaction, IMenuReaction, INoteReaction
     {
         private const string EditPrompt = "Edit: /title TEXT | /text | /save | /cancel | /exit";
         /// <summary>保持する表示状態はありません。</summary>
@@ -39,7 +40,7 @@ namespace InteractionFlow.Samples.Notepad.Default.Externals
             return WriteAsync("Logged in: " + UserName(session.User), token);
         }
         /// <summary>資源解放の完了を提示します。</summary>
-        public ValueTask<ReactionEnd> ShowSessionEndedAsync(CancellationToken token) => WriteAsync("Session ended.", token);
+        public virtual ValueTask<ReactionEnd> ShowSessionEndedAsync(CancellationToken token) => WriteAsync("Session ended.", token);
         /// <summary>現在のユーザーと操作一覧を提示します。</summary>
         public ValueTask<ReactionEnd> ShowMenuAsync(NotepadSession session, CancellationToken token)
         {
@@ -59,7 +60,7 @@ namespace InteractionFlow.Samples.Notepad.Default.Externals
             }, token);
         }
         /// <summary>保存済み一覧または一覧取得の失敗を提示します。</summary>
-        public ValueTask<ReactionEnd> ShowNotesAsync(Result<NoteSummary[]> notes, CancellationToken token)
+        public virtual ValueTask<ReactionEnd> ShowNotesAsync(Result<NoteSummary[]> notes, CancellationToken token)
         {
             if (!notes.HasValue(out var items)) return ShowFailureAsync(notes.Error!, token);
             var text = new StringBuilder("# Notes\n");
@@ -75,10 +76,10 @@ namespace InteractionFlow.Samples.Notepad.Default.Externals
         public ValueTask<ReactionEnd> ShowNewNotePromptAsync(CancellationToken token)
             => WriteAsync("New note ID (blank cancels, /exit quits):", token);
         /// <summary>下書きの現在の内容と操作方法を提示します。</summary>
-        public ValueTask<ReactionEnd> ShowDraftAsync(NoteDraft draft, CancellationToken token)
+        public virtual ValueTask<ReactionEnd> ShowDraftAsync(NoteDraft draft, CancellationToken token)
             => WriteAsync($"# Draft: {draft.Key.Id}\nTitle: {draft.Content.Title}\nBody:\n{draft.Content.Text}\n{EditPrompt}", token);
         /// <summary>入力を下書きへ反映します。不正な内容は元の下書きを維持して案内します。</summary>
-        public ValueTask<ReactionEnd> ApplyEditCommandAndShowResultAsync(NoteDraft draft, NoteDraft.EditCommand command, CancellationToken token)
+        public virtual ValueTask<ReactionEnd> ApplyEditCommandAndShowResultAsync(NoteDraft draft, NoteDraft.EditCommand command, CancellationToken token)
         {
             token.ThrowIfCancellationRequested();
             try { draft.Apply(command); }
@@ -92,7 +93,7 @@ namespace InteractionFlow.Samples.Notepad.Default.Externals
             }, token);
         }
         /// <summary>保存の成否を下書きへ反映します。保存成立後のキャンセルでも保存済み状態を維持します。</summary>
-        public ValueTask<ReactionEnd> ApplySaveResultAndShowResultAsync(NoteDraft draft, Result result, CancellationToken token)
+        public virtual ValueTask<ReactionEnd> ApplySaveResultAndShowResultAsync(NoteDraft draft, Result result, CancellationToken token)
         {
             draft.CompleteSave(result.IsSuccess);
             return WriteAsync(result.IsSuccess ? "Saved: " + draft.Key.Id
@@ -115,8 +116,9 @@ namespace InteractionFlow.Samples.Notepad.Default.Externals
             return WriteAsync(intent == InputIntent.Exit ? "Goodbye!" : intent == InputIntent.Cancel ? "Cancelled." : "Closed.", token);
         }
         private static string UserName(UserId user) => user.IsPublic ? "Public" : user.Name!;
-        private static string ErrorMessage(Result result) => result.Error?.InnerException?.Message ?? result.Error?.Message ?? "Unknown failure.";
-        private async ValueTask<ReactionEnd> WriteAsync(string text, CancellationToken token)
+        protected static string ErrorMessage(Result result) => result.Error?.InnerException?.Message ?? result.Error?.Message ?? "Unknown failure.";
+        /// <summary>Standardの出力完了を待ちます。派生実装も同じ出力契約を使います。</summary>
+        protected async ValueTask<ReactionEnd> WriteAsync(string text, CancellationToken token)
         {
             token.ThrowIfCancellationRequested();
             using var context = new FlowContext();

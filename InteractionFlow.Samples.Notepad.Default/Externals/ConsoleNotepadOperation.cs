@@ -1,4 +1,5 @@
 using InteractionFlow.Core.Entities.Contexts;
+using InteractionFlow.Core.Entities.Architectures;
 using InteractionFlow.Core.Externals;
 using InteractionFlow.Samples.Notepad.Core.Entities;
 using InteractionFlow.Samples.Notepad.Core.ExternalPorts;
@@ -13,8 +14,9 @@ using System.Threading.Tasks;
 namespace InteractionFlow.Samples.Notepad.Default.Externals
 {
     /// <summary>Standardの行入力を、ユーザー・操作・対象・編集の意味へ変換します。</summary>
-    public sealed class ConsoleNotepadOperation(IConsoleLineInputPort input, IConsoleOutputPort output)
-        : Operation(input, output), ISessionOperation, IMenuOperation, INoteOperation
+    public class ConsoleNotepadOperation(IConsoleLineInputPort input, IConsoleOutputPort output,
+        params IDependencyNode[] dependency)
+        : Operation([input, output, .. dependency]), ISessionOperation, IMenuOperation, INoteOperation
     {
         /// <summary>保持する入力状態はありません。</summary>
         public override void ForceResetMemoryState() { }
@@ -33,7 +35,7 @@ namespace InteractionFlow.Samples.Notepad.Default.Externals
         }
 
         /// <summary>番号または名前を操作へ変換します。空行・EOF・/exitは終了です。</summary>
-        public async ValueTask<NotepadAction> ReadActionAsync(NotepadSession session, CancellationToken token)
+        public virtual async ValueTask<NotepadAction> ReadActionAsync(NotepadSession session, CancellationToken token)
         {
             session.EnsureActive();
             var line = (await ReadLineAsync(token))?.Trim().ToLowerInvariant();
@@ -64,7 +66,7 @@ namespace InteractionFlow.Samples.Notepad.Default.Externals
         }
 
         /// <summary>一覧内のIDまたは1から始まる番号を取得します。id:で数値IDを明示できます。</summary>
-        public async ValueTask<NoteSelection> ReadExistingNoteAsync(NotepadSession session, IReadOnlyList<NoteSummary> notes, CancellationToken token)
+        public virtual async ValueTask<NoteSelection> ReadExistingNoteAsync(NotepadSession session, IReadOnlyList<NoteSummary> notes, CancellationToken token)
         {
             session.EnsureActive();
             await HintAsync("Select note by number or ID (blank cancels, /exit quits):", token);
@@ -89,7 +91,7 @@ namespace InteractionFlow.Samples.Notepad.Default.Externals
         }
 
         /// <summary>編集コマンドを取得します。本文は.だけの行で確定し、..は.の行になります。</summary>
-        public async ValueTask<NoteDraft.EditCommand> ReadEditCommandAsync(NoteDraft draft, CancellationToken token)
+        public virtual async ValueTask<NoteDraft.EditCommand> ReadEditCommandAsync(NoteDraft draft, CancellationToken token)
         {
             while (true)
             {
@@ -121,7 +123,7 @@ namespace InteractionFlow.Samples.Notepad.Default.Externals
         }
 
         /// <summary>yesだけを削除許可として取得します。EOF・/exitはアプリ終了です。</summary>
-        public async ValueTask<InputIntent> ReadDeleteConfirmationAsync(NoteKey key, CancellationToken token)
+        public virtual async ValueTask<InputIntent> ReadDeleteConfirmationAsync(NoteKey key, CancellationToken token)
         {
             while (true)
             {
@@ -134,7 +136,7 @@ namespace InteractionFlow.Samples.Notepad.Default.Externals
         }
 
         /// <summary>一行の入力で一覧を閉じます。EOF・/exitはアプリ終了です。</summary>
-        public async ValueTask<InputIntent> ReadListDismissalAsync(CancellationToken token)
+        public virtual async ValueTask<InputIntent> ReadListDismissalAsync(CancellationToken token)
         {
             await HintAsync("Press Enter to return (/exit quits):", token);
             var line = await ReadLineAsync(token);

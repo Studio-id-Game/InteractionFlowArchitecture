@@ -335,6 +335,27 @@ namespace InteractionFlow.Samples.Notepad.Tests
             Assert.Equal(0, env.Operation.Reads);
         }
 
+        [Theory]
+        [InlineData(NotepadAction.Edit)]
+        [InlineData(NotepadAction.Delete)]
+        public async Task UnlistedSelectionStopsBeforeEditingOrDeleteConfirmation(NotepadAction action)
+        {
+            var env = Create();
+            env.Storage.Saved.Add(Key, new("title", "body"));
+            env.Operation.Actions.Enqueue(action);
+            env.Operation.Selections.Enqueue(new(InputIntent.Submit, new NoteKey(Alice, "other")));
+            using var context = new FlowContext().With(env.State);
+
+            var end = await env.CreateApplication().ExecuteAsync(context);
+
+            Assert.IsType<ArgumentException>(end.Exception);
+            Assert.Empty(env.Reaction.Drafts);
+            Assert.DoesNotContain("delete-confirmation", env.Reaction.Calls);
+            Assert.Equal(0, env.Storage.Writes);
+            Assert.Equal(0, env.Storage.Deletes);
+            Assert.Equal("body", env.Storage.Saved[Key].Text);
+        }
+
         private sealed class CredentialRequest(UserId user) : SessionRequest(InputIntent.Submit, user)
         {
             public bool Cleared { get; private set; }

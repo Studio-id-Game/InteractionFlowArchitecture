@@ -5,7 +5,6 @@ using InteractionFlow.Core.ResultAPI.Entities;
 using InteractionFlow.Samples.Notepad.Core.Entities;
 using InteractionFlow.Samples.Notepad.Core.ExternalPorts;
 using System;
-using System.Linq;
 using System.Threading.Tasks;
 
 namespace InteractionFlow.Samples.Notepad.Core.Interactions
@@ -38,8 +37,7 @@ namespace InteractionFlow.Samples.Notepad.Core.Interactions
                 end = await reaction.ShowNotesAsync(listed, token);
                 if (end.HasException || !listed.HasValue(out var notes) || notes.Length == 0) return end;
                 selection = await operation.ReadExistingNoteAsync(session, notes, token);
-                if (selection.Key != null && !notes.Any(note => note.Key.Equals(selection.Key)))
-                    throw new ArgumentException("一覧に含まれないノートが選択されました。");
+                selection.EnsureListed(notes);
             }
             if (selection.Intent != InputIntent.Submit)
                 return await reaction.ApplyIntentAndShowResultAsync(state, selection.Intent, token);

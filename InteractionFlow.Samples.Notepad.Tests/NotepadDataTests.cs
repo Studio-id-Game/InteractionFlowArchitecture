@@ -54,6 +54,21 @@ namespace InteractionFlow.Samples.Notepad.Tests
         }
 
         [Fact]
+        public void ExistingSelectionRequiresAnEqualKeyInThePresentedList()
+        {
+            var key = new NoteKey(UserId.Public, "note");
+            var selected = new NoteSelection(InputIntent.Submit, key);
+            NoteSummary[] notes = [new(new NoteKey(UserId.Public, "NOTE"), "title")];
+
+            selected.EnsureListed(notes);
+
+            Assert.Throws<ArgumentException>(() => selected.EnsureListed([]));
+            Assert.Throws<ArgumentException>(() => selected.EnsureListed([new(new(UserId.Public, "other"), "title")]));
+            new NoteSelection(InputIntent.Cancel).EnsureListed([]);
+            new NoteSelection(InputIntent.Exit).EnsureListed([]);
+        }
+
+        [Fact]
         public void StateOwnsSessionAndRejectsWorkAfterExit()
         {
             using var state = new NotepadState();

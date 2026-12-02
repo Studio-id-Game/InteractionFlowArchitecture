@@ -21,6 +21,25 @@ namespace InteractionFlow.Core.ExternalPorts
         public TPersistenceId PersistenceId => persistenceId;
 
         /// <summary>
+        /// 候補を指定された Persistence ポートへ保存し、成功した場合だけ現在値を候補へ更新します。
+        /// </summary>
+        /// <param name="persistencePort">保存に使用する Persistence ポート。</param>
+        /// <param name="value">保存する候補。nullは失敗結果として返し、保存しません。</param>
+        /// <returns>保存結果。失敗時は現在値を更新しません。</returns>
+        /// <remarks>
+        /// 保存の完了を待ってから現在値を更新します。保存中の例外・キャンセルは伝播し、現在値を更新しません。
+        /// 値の複製や既存値の破棄は行いません。同じEntryの更新・破棄とは逐次実行してください。
+        /// </remarks>
+        public async Task<Result> SaveAndUpdate(IPersistencePort<TPersistenceId, TValue> persistencePort, TValue value)
+        {
+            if (value is null) return new ArgumentNullException(nameof(value));
+
+            var saved = await persistencePort.Save(PersistenceId, value).ConfigureAwait(false);
+            if (saved.IsSuccess) Value = value;
+            return saved;
+        }
+
+        /// <summary>
         /// 指定された Persistence ポートから値を読み込み、成功した値をこの Entry の現在値として設定します。
         /// </summary>
         /// <param name="persistencePort">読み込みに使用する Persistence ポート。</param>

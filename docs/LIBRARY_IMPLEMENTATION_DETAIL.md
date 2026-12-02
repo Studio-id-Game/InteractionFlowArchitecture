@@ -444,9 +444,9 @@ SystemFlow の送出例外も自動で Result 化しません。
 
 - Entry の参照に循環がある場合は、`InvalidOperationException` を持つ失敗 `Result<T>` を返す
 
-- `PersistentEntry` の `Save`、`Load`、`Exists`、`DeleteAndReset` は、Persistence Port の処理結果を `Result` / `Result<TValue>` として伝播する
+- `PersistentEntry` の `Save`、`SaveAndUpdate`、`Load`、`Exists`、`DeleteAndReset` は、Persistence Port の処理結果を `Result` / `Result<TValue>` として伝播する
 
-- `Entry<TValue>` を破棄すると、保持値が `IDisposable` の場合はその値を破棄し、`Value` を `default` にする
+- `Entry<TValue>` を破棄すると、まず`Value`を`default`にし、元の保持値が`IDisposable`の場合はその値を破棄する。破棄中に例外が発生しても参照は解除済みとなる
 
 `PersistentEntry<TPersistenceId, TValue>` については、[Storage と永続化](#storage-persistence) でも詳しく扱います。
 
@@ -1069,6 +1069,20 @@ namespace MyApp.Externals
 1. `Storage` は、キーに対応する `Entry` を単純に保持します。
 2. 呼び出し側は、`Entry.Value` を操作します。この時、永続データは変更されません。
 3. 必要な時点で、`PersistentEntry` と `PersistencePort` の機能を通じて、`Save()` や `Load()` などの永続化処理を実行します。
+
+不変な値を使い、保存済みの確定内容と編集候補を分ける場合は、`SaveAndUpdate`を利用できます。
+
+```csharp
+var entry = new PersistentEntry<string, string>("id", "confirmed");
+var saved = await entry.SaveAndUpdate(persistence, "candidate");
+// 成功時だけValueが"candidate"になる。失敗・例外・キャンセル時は"confirmed"を維持する。
+```
+
+`Save`は現在値を保存し、`SaveAndUpdate`は引数の候補を保存してから現在値を更新します。
+`SaveAndUpdate`はnull候補を失敗として返し、Persistenceを呼びません。
+値の複製や置換前の値の破棄は行わず、可変な値の内部変更の取り消しも保証しません。
+同じEntryに対する読み込み・保存・削除・破棄は逐次実行します。
+キャッシュを利用するか、`Load`で永続データを再取得するかは呼び出し側が選びます。
 
 この時、`Entry.Value` はそのままメモリ上のキャッシュとして機能します。
 通常の処理はキャッシュされた値に対して行われ、永続化先との同期だけが `PersistencePort` を用いて明示的に実行されます。

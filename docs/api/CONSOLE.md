@@ -163,8 +163,7 @@ using var bindingScope = binding.Bind(context);
 
 実端末の色の適用・復元、キー入力、Ctrl+C のイベント配送と解除との競合、IME、貼り付けは
 対象 OS・端末で別途確認してください。内部のイベントハンドラーをリフレクションで呼ぶテストは行いません。
-Notepad系のサンプルは現行Console APIの利用例です。カーソル編集・矢印選択とパスワードのキー入力は
-[Notepad Core](../../InteractionFlow.Samples.Notepad.Core/README.md) と
-[Notepad Secure](../../InteractionFlow.Samples.Notepad.Secure/README.md) を参照してください。
+[Notepad Default](../../InteractionFlow.Samples.Notepad.Default/README.md)は、行入力・Ctrl+Cを、
+共通のデータ・フローへ接続する例です。Notepad Secureは刷新中です。
 [Parrot](../../InteractionFlow.Samples.Parrot/README.md)は、行入力・色付き出力・Ctrl+Cを、
 明示的な値とCancellationTokenを受け取るアプリ側のPortへ接続する例です。

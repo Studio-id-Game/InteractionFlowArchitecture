@@ -112,7 +112,7 @@ Core に含まれる主な概念と契約は以下の通りです。
 
 ファイル・ディレクトリへの永続化は [FileSystem](./docs/api/FILESYSTEM.md)、形式変換の文字コードと Stream の契約は
 [SerializationSystem](./docs/api/SERIALIZATION.md) を参照してください。
-Parrotは[現行のConsole API](./docs/api/CONSOLE.md)の利用例です。Notepad系は刷新中です。
+ParrotとNotepad.Defaultは[現行のConsole API](./docs/api/CONSOLE.md)の利用例です。Notepad.Secureは刷新中です。
 
 ## Analyzer
 - `InteractionFlow.Analyzers` は、Interaction Flow Architecture のルールを検査する Roslyn Analyzer です。
@@ -903,14 +903,14 @@ Interaction Flow Architecture の C# ライブラリでは、アーキテクチ�
 | [HelloDoor](./InteractionFlow.Samples.HelloDoor) | 最小の相互作用の流れを実装する | Context によって同じ操作への反応が変わること、Port / External / Interaction / System Flow の最小構成 |
 | [HelloDoor.Lock](./InteractionFlow.Samples.HelloDoor.Lock) | `HelloDoor` にロック状態と操作を追加する | 既存のInteractionとSystemFlowを再利用した、State・Commandの継承による状態と操作語彙の拡張 |
 | [Parrot](./InteractionFlow.Samples.Parrot) | 設定の異なる会話を共通フローで実行する | データとPort契約を先に設計する構成、入力方法と表示の差し替え、前回選択、時間制限 |
-| [Notepad.Core](./InteractionFlow.Samples.Notepad.Core) | 通常版・Secure版で共有するデータとフローを定義する | データ・Port契約・Interaction・SystemFlowを実装。具体的なFunction実装は刷新中 |
-| [Notepad.Default](./InteractionFlow.Samples.Notepad.Default) | 共通設計に通常版のFunction実装を接続する | 刷新中。ProgramのMainは空 |
+| [Notepad.Core](./InteractionFlow.Samples.Notepad.Core) | 通常版・Secure版で共有するデータとフローを定義する | セッション・ノート・下書きの規則、Port契約、共通のInteraction・SystemFlow |
+| [Notepad.Default](./InteractionFlow.Samples.Notepad.Default) | 共通設計に通常版のFunction実装を接続する | Consoleの行入力、下書き編集、ユーザー別のファイル保存、Entryの寿命管理 |
 | [Notepad.Secure](./InteractionFlow.Samples.Notepad.Secure) | 共通設計に認証・暗号化を伴うFunction実装を接続する | 刷新中。ProgramのMainは空 |
 | [Raylib Counter](./InteractionFlow.Samples.Raylib/README.md) | 小さなカウンターを描画する | フレーム単位の入力・描画とバックグラウンドの非同期フローの接続、停止と合流 |
 | [EscapeGame](./InteractionFlow.Samples.EscapeGame) | ターン制ゲームと描画を並行実行する | 役割別Context契約と名前空間、共有状態と実行スコープ、提示完了待機、ポーズ・再開、停止・合流 |
 | [ShootingGame](./InteractionFlow.Samples.ShootingGame/README.md) | オブジェクトの更新と描画を並行実行する | フレーム単位の入力共有、生成要求の集約と末尾登録、描画終了を待つオブジェクト削除 |
 
-初めて読む場合は、最小構成の `HelloDoor` から始めます。状態と操作の拡張は `HelloDoor.Lock` で確認できます。Notepad系は刷新中です。
+初めて読む場合は、最小構成の `HelloDoor` から始めます。状態と操作の拡張は `HelloDoor.Lock`、共通のデータ・フローと具体実装の分担は `Notepad.Core` と `Notepad.Default` で確認できます。Notepad.Secureは刷新中です。
 描画との接続は Raylib Counter で確認し、ターン進行やポーズを組み合わせる例は EscapeGame を参照してください。
 
 ---

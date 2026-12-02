@@ -7,8 +7,6 @@ namespace InteractionFlow.Samples.Notepad.Core.Entities
     {
         /// <summary>保存先の識別値です。</summary>
         public NoteKey Key { get; } = key ?? throw new ArgumentNullException(nameof(key));
-        /// <summary>新規作成かどうかを取得します。</summary>
-        public bool IsNew { get; } = original is null;
         /// <summary>現在の保存候補です。</summary>
         public NoteContent Content { get; private set; } = original ?? new NoteContent("", "");
         /// <summary>編集の進行状態です。</summary>

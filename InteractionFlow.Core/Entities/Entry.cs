@@ -49,13 +49,13 @@ namespace InteractionFlow.Core.Entities
         /// <summary>
         /// ラップしている値が破棄可能な場合は破棄し、値を解放します。
         /// </summary>
+        /// <remarks>保持値への参照を先に解除します。保持値の破棄が例外を送出しても、参照は解除済みです。</remarks>
         public void Dispose()
         {
-            if (Value != null && Value is IDisposable disposable)
-            {
+            var value = Value;
+            Value = default;
+            if (value is IDisposable disposable)
                 disposable.Dispose();
-                Value = default;
-            }
 
             GC.SuppressFinalize(this);
         }

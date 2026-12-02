@@ -19,8 +19,6 @@ namespace InteractionFlow.Samples.Notepad.Default.Entities
         public int Top { get; private set; }
         /// <summary>表示する先頭の概算セル列です。</summary>
         public int Left { get; private set; }
-        /// <summary>直前に提示した一覧です。一覧を閉じる入力の描画に使います。</summary>
-        public IReadOnlyList<NoteSummary> Notes { get; set; } = Array.Empty<NoteSummary>();
         /// <summary>新しい下書きのカーソルを初期化します。</summary>
         public void BeginDraft(NoteDraft value)
         {
@@ -157,13 +155,12 @@ namespace InteractionFlow.Samples.Notepad.Default.Entities
                 vertical = true;
             }
         }
-        /// <summary>下書きと一覧への参照、カーソル状態を解放します。</summary>
+        /// <summary>下書きへの参照とカーソル状態を解放します。</summary>
         public void Reset()
         {
             draft = null;
             highSurrogate = null;
             Row = Column = Top = Left = preferredColumn = 0;
-            Notes = Array.Empty<NoteSummary>();
         }
         /// <summary>タイトルと本文を描画用の論理行へ展開します。</summary>
         public static List<string> Lines(NoteDraft value) => [value.Content.Title, .. value.Content.Text.Split('\n')];

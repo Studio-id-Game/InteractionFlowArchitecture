@@ -34,7 +34,6 @@ namespace InteractionFlow.Samples.Notepad.Default.Externals
         {
             session.EnsureActive();
             var selected = await SelectAsync("Select a note", Labels(notes), token);
-            state.Notes = Array.Empty<NoteSummary>();
             if (selected.Exit) return new(InputIntent.Exit);
             if (selected.Index is not { } index) return new(InputIntent.Cancel);
             session.EnsureAccess(notes[index].Key);
@@ -54,11 +53,10 @@ namespace InteractionFlow.Samples.Notepad.Default.Externals
             return selected.Exit ? InputIntent.Exit : selected.Index == 1 ? InputIntent.Submit : InputIntent.Cancel;
         }
         /// <summary>一覧をスクロールして確認し、Enter・Escで閉じます。Ctrl+Qは終了です。</summary>
-        public override async ValueTask<InputIntent> ReadListDismissalAsync(CancellationToken token)
+        public override async ValueTask<InputIntent> ReadListDismissalAsync(IReadOnlyList<NoteSummary> notes, CancellationToken token)
         {
-            var labels = Labels(state.Notes);
+            var labels = Labels(notes);
             var selected = await SelectAsync("Notes — Enter or Esc returns", labels.Length == 0 ? ["No notes available."] : labels, token);
-            state.Notes = Array.Empty<NoteSummary>();
             return selected.Exit ? InputIntent.Exit : InputIntent.Submit;
         }
         private async ValueTask<(int? Index, bool Exit)> SelectAsync(string title, IReadOnlyList<string> labels, CancellationToken token)

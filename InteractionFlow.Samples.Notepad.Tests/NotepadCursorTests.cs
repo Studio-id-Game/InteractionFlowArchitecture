@@ -47,7 +47,6 @@ namespace InteractionFlow.Samples.Notepad.Tests
             Assert.All(env.Storage.Entries, entry => Assert.Null(entry.Value));
             Assert.Empty(env.Storage);
             Assert.Empty(terminal.Keys.Queue);
-            Assert.Empty(terminal.State.Notes);
         }
 
         [Fact]
@@ -66,6 +65,26 @@ namespace InteractionFlow.Samples.Notepad.Tests
             Assert.False(end.HasException);
             Assert.Equal("A", draft.Content.Title);
             Assert.Equal(1, terminal.State.Column);
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public async Task ListDismissalDrawsTheProvidedNotesWithoutPriorReaction(bool empty)
+        {
+            var terminal = new CursorTestTerminal();
+            NoteSummary[] notes = empty ? [] : [new NoteSummary(Key, "Current title")];
+            terminal.Keys.ReadOverride = _ =>
+            {
+                Assert.Contains(terminal.Output.Rows.Values,
+                    row => row.Contains(empty ? "No notes available." : "note: Current title", StringComparison.Ordinal));
+                return new ValueTask<ConsoleKeyInfo>(new ConsoleKeyInfo('\r', ConsoleKey.Enter, false, false, false));
+            };
+
+            var intent = await terminal.Operation.ReadListDismissalAsync(notes, Token);
+
+            Assert.Equal(InputIntent.Submit, intent);
+            Assert.Equal(1, terminal.Keys.KeyReads);
         }
 
         [Fact]

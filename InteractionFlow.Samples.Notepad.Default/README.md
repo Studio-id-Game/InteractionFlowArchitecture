@@ -92,7 +92,8 @@ Ctrl+Cは編集中では取消、メニューでは終了です。
 | `Program` | Functionと共通InteractionのDI登録、最初の状態とFlowContext、Ctrl+C、起動と終了コード |
 
 UIの選択はProgramでOperationとReactionの登録を組として差し替えます。
-カーソル版の両Functionは、同じスコープのCursorConsoleStateを共有します。
+カーソル版の両Functionは、同じスコープのCursorConsoleStateで編集中のカーソル・表示範囲を共有します。
+一覧データは各Portの引数で受け取り、CursorConsoleStateには保持しません。
 CursorEditCommandはCoreのEditCommandを継承し、内容変更は既存のSetTitle / SetTextへ委譲します。
 カーソル移動やスクロールをCoreへ追加せず、内容の検証に成功した場合だけ端末側のカーソルも進めます。
 

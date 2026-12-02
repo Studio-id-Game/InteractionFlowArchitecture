@@ -17,7 +17,7 @@ namespace InteractionFlow.Samples.Notepad.Core.ExternalPorts
         ValueTask<NoteDraft.EditCommand> ReadEditCommandAsync(NoteDraft draft, CancellationToken token);
         /// <summary>削除確認を取得します。Submitだけが削除の許可です。</summary>
         ValueTask<InputIntent> ReadDeleteConfirmationAsync(NoteKey key, CancellationToken token);
-        /// <summary>一覧を閉じる意図を取得します。Exitはアプリ全体の終了です。</summary>
-        ValueTask<InputIntent> ReadListDismissalAsync(CancellationToken token);
+        /// <summary>渡された一覧を確認し終えて閉じる意図を取得します。Exitはアプリ全体の終了です。</summary>
+        ValueTask<InputIntent> ReadListDismissalAsync(IReadOnlyList<NoteSummary> notes, CancellationToken token);
     }
 }

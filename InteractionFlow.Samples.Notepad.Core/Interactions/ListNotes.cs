@@ -20,8 +20,8 @@ namespace InteractionFlow.Samples.Notepad.Core.Interactions
             var token = context.Cancellation.GetToken();
             var notes = await storage.ListAsync(state.RequireSession(), token);
             var end = await reaction.ShowNotesAsync(notes, token);
-            if (end.HasException || !notes.IsSuccess) return end;
-            var intent = await operation.ReadListDismissalAsync(token);
+            if (end.HasException || !notes.HasValue(out var items)) return end;
+            var intent = await operation.ReadListDismissalAsync(items, token);
             return await reaction.ApplyIntentAndShowResultAsync(state, intent, token);
         }
     }

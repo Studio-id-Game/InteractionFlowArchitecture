@@ -80,9 +80,11 @@ namespace InteractionFlow.Samples.Notepad.Tests
                 Reads++;
                 return new(Confirmation);
             }
-            public ValueTask<InputIntent> ReadListDismissalAsync(CancellationToken token)
+            public List<IReadOnlyList<NoteSummary>> DismissedLists { get; } = new();
+            public ValueTask<InputIntent> ReadListDismissalAsync(IReadOnlyList<NoteSummary> notes, CancellationToken token)
             {
                 Reads++;
+                DismissedLists.Add(notes);
                 return new(Dismissal);
             }
         }

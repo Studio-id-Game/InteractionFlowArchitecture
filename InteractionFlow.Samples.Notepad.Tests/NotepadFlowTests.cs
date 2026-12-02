@@ -47,6 +47,7 @@ namespace InteractionFlow.Samples.Notepad.Tests
             Assert.Empty(env.Storage.Saved);
             Assert.Equal("本文\nsecond", env.Reaction.Drafts[0].Content.Text);
             Assert.Equal("edited", env.Reaction.Drafts[1].Content.Text);
+            Assert.Same(env.Reaction.Lists[1], Assert.Single(env.Operation.DismissedLists));
             Assert.All(env.Reaction.Drafts, draft => Assert.Equal(DraftStatus.Saved, draft.Status));
             Assert.All(env.Storage.Entries, entry => Assert.Null(entry.Value));
             Assert.Empty(env.Storage);

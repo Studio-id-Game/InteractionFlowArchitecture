@@ -102,6 +102,7 @@ Persistence・SerializerはStorage実装の補助として接続する。
 編集の入力は意味のある編集操作として扱い、ReactionがNoteDraftの規則を使って更新・提示する。
 キーコードから編集操作への変換はOperation実装が担当する。
 一覧取得や保存・削除はStorageが担い、Interactionが結果をReactionへ渡す。
+一覧を閉じる入力にも取得済み一覧を引数で渡し、ReactionからOperationへ渡すための共有状態を設けない。
 Reactionの表示だけのメソッドと、状態反映を伴うメソッドは名前で区別する。
 各Portには対象、状態への反映、完了条件を日本語summaryで記述する。
 

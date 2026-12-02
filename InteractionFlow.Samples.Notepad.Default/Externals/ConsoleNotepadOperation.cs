@@ -136,7 +136,7 @@ namespace InteractionFlow.Samples.Notepad.Default.Externals
         }
 
         /// <summary>一行の入力で一覧を閉じます。EOF・/exitはアプリ終了です。</summary>
-        public virtual async ValueTask<InputIntent> ReadListDismissalAsync(CancellationToken token)
+        public virtual async ValueTask<InputIntent> ReadListDismissalAsync(IReadOnlyList<NoteSummary> notes, CancellationToken token)
         {
             await HintAsync("Press Enter to return (/exit quits):", token);
             var line = await ReadLineAsync(token);

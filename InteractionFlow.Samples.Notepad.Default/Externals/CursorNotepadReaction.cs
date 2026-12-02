@@ -17,18 +17,16 @@ namespace InteractionFlow.Samples.Notepad.Default.Externals
     {
         /// <summary>端末固有の状態を初期化します。</summary>
         public override void ForceResetMemoryState() => state.Reset();
-        /// <summary>前のユーザーの下書き・一覧への参照も解放して、終了を提示します。</summary>
+        /// <summary>前のユーザーの下書きへの参照も解放して、終了を提示します。</summary>
         public override ValueTask<ReactionEnd> ShowSessionEndedAsync(CancellationToken token)
         {
             state.Reset();
             return base.ShowSessionEndedAsync(token);
         }
-        /// <summary>一覧を端末の可視範囲へ提示し、後続の選択・一覧表示に必要な値を保持します。</summary>
+        /// <summary>一覧を端末の可視範囲へ提示します。</summary>
         public override ValueTask<ReactionEnd> ShowNotesAsync(Result<NoteSummary[]> notes, CancellationToken token)
         {
-            state.Notes = Array.Empty<NoteSummary>();
             if (!notes.HasValue(out var items)) return ShowFailureAsync(notes.Error!, token);
-            state.Notes = items;
             var size = frame.GetSize();
             var rows = new List<string> { "# Notes" };
             for (var index = 0; index < size.Height - 3; index++)

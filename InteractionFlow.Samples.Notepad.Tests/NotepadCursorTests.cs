@@ -87,6 +87,29 @@ namespace InteractionFlow.Samples.Notepad.Tests
             Assert.Equal(1, terminal.Keys.KeyReads);
         }
 
+        [Theory]
+        [InlineData(false, false)]
+        [InlineData(false, true)]
+        [InlineData(true, false)]
+        public async Task InitialNoteListAndFirstInputFrameHaveTheSameLayout(bool empty, bool unreadable)
+        {
+            var terminal = new CursorTestTerminal();
+            NoteSummary[] notes = empty ? [] : [new NoteSummary(Key,
+                unreadable ? new InvalidOperationException("unreadable") : "Current title")];
+            var shown = await terminal.Reaction.ShowNotesAsync(notes, Token);
+            Assert.False(shown.HasException);
+            var rows = terminal.Output.Rows.OrderBy(pair => pair.Key).ToArray();
+            var cursor = terminal.Output.Cursor;
+            terminal.Keys.ReadOverride = _ =>
+            {
+                Assert.Equal(rows, terminal.Output.Rows.OrderBy(pair => pair.Key).ToArray());
+                Assert.Equal(cursor, terminal.Output.Cursor);
+                return new ValueTask<ConsoleKeyInfo>(new ConsoleKeyInfo('\r', ConsoleKey.Enter, false, false, false));
+            };
+
+            Assert.Equal(InputIntent.Submit, await terminal.Operation.ReadListDismissalAsync(notes, Token));
+        }
+
         [Fact]
         public async Task SplitJoinAndTabNeverMergeTitleWithBody()
         {

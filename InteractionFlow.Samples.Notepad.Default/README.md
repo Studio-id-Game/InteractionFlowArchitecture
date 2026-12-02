@@ -94,6 +94,8 @@ Ctrl+Cは編集中では取消、メニューでは終了です。
 UIの選択はProgramでOperationとReactionの登録を組として差し替えます。
 カーソル版の両Functionは、同じスコープのCursorConsoleStateで編集中のカーソル・表示範囲を共有します。
 一覧データは各Portの引数で受け取り、CursorConsoleStateには保持しません。
+一覧の初期提示と入力中の再描画はCursorConsoleSelectionを使い、選択マーク・ラベル・操作案内を揃えます。
+初回入力時にも描画するため、Operationは直前のReactionによる描画状態を前提にしません。
 CursorEditCommandはCoreのEditCommandを継承し、内容変更は既存のSetTitle / SetTextへ委譲します。
 カーソル移動やスクロールをCoreへ追加せず、内容の検証に成功した場合だけ端末側のカーソルも進めます。
 

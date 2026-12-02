@@ -28,13 +28,8 @@ namespace InteractionFlow.Samples.Notepad.Default.Externals
         {
             if (!notes.HasValue(out var items)) return ShowFailureAsync(notes.Error!, token);
             var size = frame.GetSize();
-            var rows = new List<string> { "# Notes" };
-            for (var index = 0; index < size.Height - 3; index++)
-                rows.Add(index < items.Length ? items[index].Key.Id + ": " +
-                    (items[index].Title.HasValue(out var title) ? title : "[Unreadable]") : "");
-            if (items.Length == 0) rows[1] = "No notes available.";
-            rows.Add("Arrows scroll; Enter/Esc returns");
-            return frame.DrawAsync(rows, size, new(0, size.Height - 2), token);
+            return CursorConsoleSelection.DrawAsync(frame, CursorConsoleSelection.NotesTitle,
+                CursorConsoleSelection.NoteLabels(items), 0, 0, size, token);
         }
         /// <summary>新しい下書きのカーソルを初期化して描画します。</summary>
         public override ValueTask<ReactionEnd> ShowDraftAsync(NoteDraft draft, CancellationToken token)

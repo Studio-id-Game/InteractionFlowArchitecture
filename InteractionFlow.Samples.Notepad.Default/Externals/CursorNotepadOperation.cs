@@ -33,7 +33,7 @@ namespace InteractionFlow.Samples.Notepad.Default.Externals
             IReadOnlyList<NoteSummary> notes, CancellationToken token)
         {
             session.EnsureActive();
-            var selected = await SelectAsync("Select a note", Labels(notes), token);
+            var selected = await SelectAsync(CursorConsoleSelection.NotesTitle, CursorConsoleSelection.NoteLabels(notes), token);
             if (selected.Exit) return new(InputIntent.Exit);
             if (selected.Index is not { } index) return new(InputIntent.Cancel);
             session.EnsureAccess(notes[index].Key);
@@ -55,8 +55,7 @@ namespace InteractionFlow.Samples.Notepad.Default.Externals
         /// <summary>一覧をスクロールして確認し、Enter・Escで閉じます。Ctrl+Qは終了です。</summary>
         public override async ValueTask<InputIntent> ReadListDismissalAsync(IReadOnlyList<NoteSummary> notes, CancellationToken token)
         {
-            var labels = Labels(notes);
-            var selected = await SelectAsync("Notes — Enter or Esc returns", labels.Length == 0 ? ["No notes available."] : labels, token);
+            var selected = await SelectAsync(CursorConsoleSelection.NotesTitle, CursorConsoleSelection.NoteLabels(notes), token);
             return selected.Exit ? InputIntent.Exit : InputIntent.Submit;
         }
         private async ValueTask<(int? Index, bool Exit)> SelectAsync(string title, IReadOnlyList<string> labels, CancellationToken token)
@@ -69,14 +68,7 @@ namespace InteractionFlow.Samples.Notepad.Default.Externals
                 var size = frame.GetSize();
                 var visible = size.Height - 3;
                 top = Math.Clamp(top, Math.Max(0, index - visible + 1), index);
-                var rows = new List<string> { title };
-                for (var offset = 0; offset < visible; offset++)
-                {
-                    var item = top + offset;
-                    rows.Add(item < labels.Count ? (item == index ? "> " : "  ") + labels[item] : "");
-                }
-                rows.Add("Arrows/PgUp/PgDn Enter Esc Ctrl+Q");
-                var drawn = await frame.DrawAsync(rows, size, new(0, 1 + index - top), token);
+                var drawn = await CursorConsoleSelection.DrawAsync(frame, title, labels, index, top, size, token);
                 drawn.Result.ThrowIfError();
                 var key = await ReadKeyAsync(token);
                 if (key.Key is ConsoleKey.Enter or ConsoleKey.Escape || IsExit(key))
@@ -105,7 +97,5 @@ namespace InteractionFlow.Samples.Notepad.Default.Externals
             return await keys.ReadKeyAsync(context);
         }
         private static bool IsExit(ConsoleKeyInfo key) => key.Key == ConsoleKey.Q && (key.Modifiers & ConsoleModifiers.Control) != 0;
-        private static string[] Labels(IReadOnlyList<NoteSummary> notes) => notes.Select(note =>
-            note.Key.Id + ": " + (note.Title.HasValue(out var title) ? title : "[Unreadable]")).ToArray();
     }
 }

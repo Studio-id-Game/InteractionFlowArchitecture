@@ -35,7 +35,7 @@ namespace InteractionFlow.Samples.Notepad.Secure.Externals
             catch { session.Dispose(); throw; }
             return await WriteAsync("Logged in: " + (session.User.IsPublic ? "Public" : session.User.Name), token);
         }
-        /// <summary>Entryと鍵の解放完了後、端末側に残る参照を解放して終了を提示します。</summary>
+        /// <summary>Storageの保持値と鍵の解放完了後、端末側に残る参照を解放して終了を提示します。</summary>
         public ValueTask<ReactionEnd> ShowSessionEndedAsync(CancellationToken token)
         {
             cursor.Reset();

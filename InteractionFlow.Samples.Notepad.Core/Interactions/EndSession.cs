@@ -9,7 +9,7 @@ using System.Threading.Tasks;
 
 namespace InteractionFlow.Samples.Notepad.Core.Interactions
 {
-    /// <summary>Entryの解放とセッションの終了を試み、先行する失敗を優先して報告します。</summary>
+    /// <summary>Storageの保持値の解放とセッションの終了を試み、先行する失敗を優先して報告します。</summary>
     public sealed class EndSession(INoteStorage storage, ISessionReaction reaction,
         IExceptionPort<Exception> exception, ICancellationPort cancellation)
         : Interaction(exception, cancellation, storage, reaction)

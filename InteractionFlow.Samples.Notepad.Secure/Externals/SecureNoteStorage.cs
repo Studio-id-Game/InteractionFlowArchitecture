@@ -6,7 +6,7 @@ using System;
 
 namespace InteractionFlow.Samples.Notepad.Secure.Externals
 {
-    /// <summary>共通のEntry管理を再利用し、認証済みセッションに対応する暗号化保存へ接続します。</summary>
+    /// <summary>共通のノート保存処理を再利用し、認証済みセッションに対応する暗号化保存へ接続します。</summary>
     public sealed class SecureNoteStorage(SecurePaths paths) : FileNoteStorageBase
     {
         /// <summary>通常セッションを拒否し、現在の認証済みセッションだけに結び付いた変換処理を作ります。</summary>

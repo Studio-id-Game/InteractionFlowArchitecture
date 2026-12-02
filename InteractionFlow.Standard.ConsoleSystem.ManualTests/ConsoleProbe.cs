@@ -99,7 +99,34 @@ namespace InteractionFlow.Standard.ConsoleSystem.ManualTests
                     else
                     {
                         var input = new ConsoleKeyInput();
-                        var key = await input.ReadKeyAsync(context);
+                        var before = GetWindowsInputMode();
+                        ConsoleKeyInfo key;
+                        var pending = input.ReadKeyAsync(context).AsTask();
+                        try
+                        {
+                            if (!pending.IsCompleted && before is { } original)
+                            {
+                                var during = GetWindowsInputMode()!.Value;
+                                trace.Add($"read={number} INPUT MODE before=0x{original:X}, during=0x{during:X}");
+                                const uint lineAndEcho = 0x0002 | 0x0004;
+                                if ((during & lineAndEcho) != 0 || (during & ~lineAndEcho) != (original & ~lineAndEcho))
+                                    throw new InvalidOperationException("Key input must disable only ENABLE_LINE_INPUT and ENABLE_ECHO_INPUT.");
+                            }
+                            key = await pending;
+                        }
+                        finally
+                        {
+                            // 観測自体が失敗しても、開始済み入力を終了してからモードを検証する。
+                            if (!pending.IsCompleted) context.Cancellation.Cancel();
+                            try { await pending; }
+                            catch (OperationCanceledException) when (context.Cancellation.IsCancellationRequested) { }
+                            var after = GetWindowsInputMode();
+                            if (before is { } original)
+                            {
+                                trace.Add($"read={number} INPUT MODE restored=0x{after:X}");
+                                if (after != original) throw new InvalidOperationException("Key input did not restore its original console mode.");
+                            }
+                        }
                         ReportResult(trace, number, $"SUCCESS elapsed={elapsed.Elapsed.TotalMilliseconds:F1}ms, " +
                             $"key={key.Key}, char={JsonSerializer.Serialize(key.KeyChar.ToString())}, " +
                             $"modifiers={key.Modifiers}, canceled={context.Cancellation.IsCancellationRequested}");
@@ -149,6 +176,20 @@ namespace InteractionFlow.Standard.ConsoleSystem.ManualTests
             trace.Add($"read={read} {message}");
             Console.WriteLine($"RESULT read={read} {message}");
         }
+
+        private static uint? GetWindowsInputMode()
+        {
+            if (!OperatingSystem.IsWindows() || Console.IsInputRedirected) return null;
+            if (!GetConsoleMode(GetStdHandle(-10), out var mode))
+                throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
+            return mode;
+        }
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern IntPtr GetStdHandle(int standardHandle);
+        [DllImport("kernel32.dll", SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool GetConsoleMode(IntPtr handle, out uint mode);
 
         private static async Task CancelLaterAsync(
             int delay, FlowContext context, int read, TraceLog trace, CancellationToken stop)

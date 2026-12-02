@@ -37,6 +37,7 @@ IDE の出力欄ではなく、キー入力可能なコンソールで確認し�
 | 4 | 開始する | 入力を消費せず CANCELED |
 | 5 | 1回目をキャンセルし、次の入力で別の文字列を確定 | 次の読み取りを開始でき、残った読み取りに入力を奪われない |
 | 6 | 通常キー、修飾キー、Ctrl+C をそれぞれ試す | 通常キーはエコーなしでキー情報。Ctrl+C は CANCELED |
+| 6 | WindowsでCtrl+Sを押す | 出力停止にならず、`key=S`・`modifiers=Control`でSUCCESS |
 | 7 | 色付き出力の前後を確認 | 指定した色だけを適用し、次の通常行で元の色へ戻る |
 
 各読み取り後は既定300msだけ接続を保って遅延通知を観測します。
@@ -46,6 +47,19 @@ Enter の案内は ConsoleLineInput 自身が標準エラーへ表示します�
 返した結果をキャンセルへ変更せず、Context に要求が残ることを確認できます。
 Context はリセットせず、次の試行には新しい Context を使います。
 メニュー待ちや `--no-bind` の Ctrl+C は既定のプロセス終了になることがあります。
+
+Windowsのキー入力では、待機中の`INPUT MODE before/during`と完了後の`restored`も記録します。
+行入力・エコーのビットだけが待機中に外れ、Ctrl+Cなど他のビットが維持されていること、
+正常完了・キャンセル後に元のモードへ戻ることをハーネス自身が検証します。
+モードの数値全体は端末の設定によって異なります。
+
+```powershell
+# Ctrl+Sを入力し、キー情報とモード復元を確認する
+.\InteractionFlow.Standard.ConsoleSystem.ManualTests\Run.ps1 key --observe-ms 0
+
+# 入力せずに待ち、キャンセル後にもモードが復元されることを確認する
+.\InteractionFlow.Standard.ConsoleSystem.ManualTests\Run.ps1 key --cancel-after-ms 100 --observe-ms 0
+```
 
 ## コマンドで条件を指定する
 

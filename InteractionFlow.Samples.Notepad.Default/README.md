@@ -85,8 +85,8 @@ Ctrl+Cは編集中では取消、メニューでは終了です。
 | `CursorNotepadOperation` / `CursorNotepadReaction` | 行入力版を継承し、選択・編集・描画をキー入力とカーソル制御へ差し替える |
 | `CursorConsoleState` / `CursorEditCommand` | 内容を変更する前のキー変換と、反映成功後のカーソル・表示範囲の管理 |
 | `CursorConsoleFrame` | Standardの画面・出力・環境Portによる描画。失敗時は後続の描画・キー入力を停止 |
-| `FileNoteStorage` | KeyからのEntry生成・所有、一覧、存在確認、読み込み、作成・更新・削除 |
-| `FileNoteStorageBase` | 通常版とSecure版が共有するEntry管理・保存処理の基底。セッションに対応するPersistenceを派生型が提供 |
+| `FileNoteStorage` | 保存済みノートの一覧、存在確認、読み込み、作成・更新・削除 |
+| `FileNoteStorageBase` | 通常版とSecure版が共有するPersistentEntryのキャッシュ・保存処理の基底。セッションに対応するPersistenceを派生型が提供 |
 | `NoteFiles` | Keyとパスの変換、Standard FilePersistenceへの接続 |
 | `NoteTextSerializer` | 先頭行をタイトル、残りを本文とするテキスト変換。借りたStreamを閉じない |
 | `Program` | Functionと共通InteractionのDI登録、最初の状態とFlowContext、Ctrl+C、起動と終了コード |
@@ -105,10 +105,13 @@ CursorEditCommandはCoreのEditCommandを継承し、内容変更は既存のSet
 
 作成では既存IDを上書きせず、更新・削除では既存対象を要求します。
 保存はStandard FilePersistenceで一時ファイルへの出力を完了してから正式ファイルを配置します。
-保存に失敗した場合は既存ファイルとEntryの確定内容を保持します。
+保存に失敗した場合は既存ファイルとキャッシュの確定内容を保持します。
+StorageはPersistentEntryを所有し、取得・保存に成功した確定内容をセッション中に再利用します。
+保存にはSaveAndUpdateを使い、成功時だけ確定内容を差し替えます。
 保存・削除のI/Oは途中キャンセルせず完了を待ち、成立後は成功として返します。
 結果表示に失敗しても、成立済みの保存・削除を巻き戻しません。
-ユーザー切り替え・終了時はメモリ上のEntryを解放し、保存済みファイルは保持します。
+ユーザー切り替え・終了時はキャッシュとセッションを解放し、保存済みファイルは保持します。
+取得済み内容への外部変更はキャッシュ解放後に反映します。一覧のIDと存在確認は毎回ファイルを参照します。
 
 通常版のユーザー分けは整理のためのもので、認証・暗号化は行いません。
 同じ保存先を複数プロセスで変更する用途や、旧形式からの自動移行は扱いません。
@@ -121,7 +124,7 @@ dotnet test InteractionFlow.Samples.Notepad.Tests/InteractionFlow.Samples.Notepa
 ```
 
 共通フローのテストに加え、実ファイルで作成・更新の存在条件、ユーザー分離、読み込み不能、
-途中の変換失敗による既存ファイル・Entryの保持、キャンセルと保存完了の関係を検証します。
+途中の変換失敗による既存ファイルの保持、キャンセルと保存完了の関係を検証します。
 実プロセスではCRUD・再起動・ユーザー切り替え・日本語と絵文字・本文のEOF破棄を確認します。
 カーソル版はPortを差し替え、共通フローでの作成・編集、文字要素の移動・削除、上下・左右のスクロールとサイズ変更、
 保存失敗時の再試行、描画失敗後の入力停止、キャンセル完了までの待機を検証します。

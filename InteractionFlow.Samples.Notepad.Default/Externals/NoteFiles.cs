@@ -23,7 +23,10 @@ namespace InteractionFlow.Samples.Notepad.Default.Externals
 
         /// <summary>Publicと名前付きpublicを別のディレクトリへ割り当てます。</summary>
         protected override string GetRelativePathWithoutExtension(NoteKey id)
-            => (id.User.IsPublic ? "public" : "user-" + id.User.Name) + "/note-" + id.Id;
+            => GetUserDirectoryName(id.User) + "/note-" + id.Id;
+
+        /// <summary>Publicと名前付きユーザーを混同しない、保存用のディレクトリ名を取得します。</summary>
+        public static string GetUserDirectoryName(UserId user) => user.IsPublic ? "public" : "user-" + user.Name;
 
         /// <summary>正規形のファイル名だけを識別値へ復元します。</summary>
         protected override NoteKey GetIdFromRelativePathWithoutExtension(string relativePath)

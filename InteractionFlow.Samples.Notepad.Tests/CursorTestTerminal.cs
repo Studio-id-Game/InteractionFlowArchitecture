@@ -61,6 +61,7 @@ namespace InteractionFlow.Samples.Notepad.Tests
             public Dictionary<int, string> Rows { get; } = new();
             public List<ConsolePosition> Positions { get; } = new();
             public List<string> Messages { get; } = new();
+            public List<string> AllWrites { get; } = new();
             public ConsolePosition Cursor { get; private set; } = new(0, 0);
             public string? FailAt { get; set; }
             public Exception Failure { get; } = new InvalidOperationException("screen failure");
@@ -81,12 +82,14 @@ namespace InteractionFlow.Samples.Notepad.Tests
             }
             public ValueTask<ReactionEnd> WriteAsync(IFlowContext context, string text, ConsoleTextStyle style = default)
             {
+                AllWrites.Add(text);
                 if (ConsoleTextCells.Width(text) >= environment.Size.Width) throw new InvalidOperationException("Last column was written.");
                 Rows[Cursor.Top] = text;
                 return new(GetEnd(FailAt == "write" ? Failure : null));
             }
             public ValueTask<ReactionEnd> WriteLineAsync(IFlowContext context, string text, ConsoleTextStyle style = default)
             {
+                AllWrites.Add(text);
                 Messages.Add(text);
                 return new(GetEnd(FailAt == "write" ? Failure : null));
             }

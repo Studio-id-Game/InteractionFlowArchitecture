@@ -110,7 +110,7 @@ Operation と Reaction を Console 実装へ接続し、Interaction を System F
 - [Parrot](https://github.com/Studio-id-Game/InteractionFlowArchitecture/tree/main/InteractionFlow.Samples.Parrot): 会話プリセットと共通フローをConsoleへ接続。入力・表示の差し替えと時間制限
 - [Notepad.Core](https://github.com/Studio-id-Game/InteractionFlowArchitecture/tree/main/InteractionFlow.Samples.Notepad.Core): ユーザー体験と実行環境の分離
 - [Notepad](https://github.com/Studio-id-Game/InteractionFlowArchitecture/tree/main/InteractionFlow.Samples.Notepad): Console とファイル保存への接続
-- [Notepad.Secure](https://github.com/Studio-id-Game/InteractionFlowArchitecture/tree/main/InteractionFlow.Samples.Notepad.Secure): 通常版と Interaction を共有し、ログイン Operation と保存関連の実装を差し替える例
+- [Notepad.Secure](https://github.com/Studio-id-Game/InteractionFlowArchitecture/tree/main/InteractionFlow.Samples.Notepad.Secure): 共通のデータとフローを維持し、入力・セッションの派生型と、認証・暗号化のFunction実装を接続する例
 
 ## ドキュメント
 

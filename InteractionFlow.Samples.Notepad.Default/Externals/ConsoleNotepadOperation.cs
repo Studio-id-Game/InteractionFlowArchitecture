@@ -22,7 +22,7 @@ namespace InteractionFlow.Samples.Notepad.Default.Externals
         public override void ForceResetMemoryState() { }
 
         /// <summary>空行をPublic、名前をユーザーID、EOFと/exitを終了として取得します。</summary>
-        public async ValueTask<SessionRequest> ReadSessionRequestAsync(CancellationToken token)
+        public virtual async ValueTask<SessionRequest> ReadSessionRequestAsync(CancellationToken token)
         {
             while (true)
             {

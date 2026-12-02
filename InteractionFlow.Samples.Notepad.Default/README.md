@@ -86,6 +86,7 @@ Ctrl+Cは編集中では取消、メニューでは終了です。
 | `CursorConsoleState` / `CursorEditCommand` | 内容を変更する前のキー変換と、反映成功後のカーソル・表示範囲の管理 |
 | `CursorConsoleFrame` | Standardの画面・出力・環境Portによる描画。失敗時は後続の描画・キー入力を停止 |
 | `FileNoteStorage` | KeyからのEntry生成・所有、一覧、存在確認、読み込み、作成・更新・削除 |
+| `FileNoteStorageBase` | 通常版とSecure版が共有するEntry管理・保存処理の基底。セッションに対応するPersistenceを派生型が提供 |
 | `NoteFiles` | Keyとパスの変換、Standard FilePersistenceへの接続 |
 | `NoteTextSerializer` | 先頭行をタイトル、残りを本文とするテキスト変換。借りたStreamを閉じない |
 | `Program` | Functionと共通InteractionのDI登録、最初の状態とFlowContext、Ctrl+C、起動と終了コード |

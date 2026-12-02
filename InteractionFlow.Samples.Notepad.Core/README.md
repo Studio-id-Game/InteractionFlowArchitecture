@@ -2,7 +2,7 @@
 
 Notepad系サンプルは刷新中です。旧実装と旧テストの削除はコミット`8f82b52`に記録しています。
 [通常版のNotepad.Default](../InteractionFlow.Samples.Notepad.Default/README.md)は共通フローへConsoleとファイル保存を接続しています。
-Secure版は空のMainを持ち、まだメモ帳としては動作しません。
+[Secure版](../InteractionFlow.Samples.Notepad.Secure/README.md)は同じフローへ認証と暗号化保存を接続しています。
 
 [設計ガイド](../docs/guides/INTERACTIONFLOW_DESIGN_GUIDE.md)に従い、共通のデータ・Port契約・Interaction・SystemFlowをここに定義しています。
 通常版・Secure版は各Functionの具体実装と、Programでの実行環境への接続を担当します。
@@ -10,9 +10,9 @@ Secure版は空のMainを持ち、まだメモ帳としては動作しません�
 ## 実装した共通設計
 
 データの規則とフローは実装済みです。ここではOperation・Reaction・StorageのPort契約を定義し、
-具体的なConsole操作とファイル保存はNotepad.Defaultで実装しています。認証・暗号化は未実装です。
+具体的なConsole操作とファイル保存はNotepad.Defaultで実装し、Notepad.Secureが認証・暗号化を追加しています。
 Notepad.CoreはライブラリのCoreとAnalyzerだけを参照し、StandardやConsoleに依存しません。
-設計方針の正本は上記の設計ガイドです。以下の管理保証は、今後接続するFunction実装が満たすべき契約です。
+設計方針の正本は上記の設計ガイドです。以下の管理保証は、各Function実装が満たすべき契約です。
 
 ### 体験と要件
 
@@ -170,7 +170,7 @@ Secure版でのみ必要な入力やセッション情報を、基本型へパ�
 dotnet test InteractionFlow.Samples.Notepad.Tests/InteractionFlow.Samples.Notepad.Tests.csproj
 ```
 
-Notepad.TestsはCoreとDefaultを参照し、テスト用のOperation・Reaction・Storageで共通フローを実行する。
+Notepad.TestsはCore・Default・Secureを参照し、テスト用のOperation・Reaction・Storageで共通フローを実行する。
 通常の入力・セッションと、認証情報・鍵の解放を模した派生型の双方で同じフローを検証している。
 Defaultの接続は実ファイルと実プロセスでも検証する。詳細はDefaultのREADMEを参照する。
-認証・暗号化は、Secure版のFunction実装を接続する段階で検証する。
+Secureの接続では認証失敗・認証情報の破損や欠落、暗号化CRUD、改ざん、秘密入力と鍵の解放も検証する。

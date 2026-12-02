@@ -1,4 +1,4 @@
-namespace InteractionFlow.Samples.Notepad
+namespace InteractionFlow.Samples.Notepad.Default
 {
     internal static class Program
     {

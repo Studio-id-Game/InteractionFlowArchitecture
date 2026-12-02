@@ -1,4 +1,4 @@
-# Notepad
+# Notepad Default
 
 刷新中です。旧実装を削除し、プロジェクト定義と空のMainを持つProgramを残しています。
 現在は起動しても何も行いません。

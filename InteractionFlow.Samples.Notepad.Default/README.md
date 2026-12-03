@@ -1,5 +1,7 @@
 # Notepad Default
 
+[リファイン運用レポート](../InteractionFlow.Samples.Notepad.Core/REFINEMENT_REPORT.md)に、共通設計・通常版・Secure版の改善経過と設計上の所感をまとめています。
+
 通常版のNotepadです。プロジェクト名を`InteractionFlow.Samples.Notepad`から`InteractionFlow.Samples.Notepad.Default`へ変更しました。
 
 [Notepad.Core](../InteractionFlow.Samples.Notepad.Core/README.md)のデータ・Port契約・Interaction・SystemFlowを使い、

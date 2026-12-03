@@ -1,5 +1,7 @@
 # Notepad Secure
 
+[リファイン運用レポート](../InteractionFlow.Samples.Notepad.Core/REFINEMENT_REPORT.md)に、共通設計・通常版・Secure版の改善経過と設計上の所感をまとめています。
+
 [Notepad.Core](../InteractionFlow.Samples.Notepad.Core/README.md)のデータ・Port契約・Interaction・SystemFlowへ、
 パスワード認証と暗号化保存を接続したサンプルです。
 [Default版](../InteractionFlow.Samples.Notepad.Default/README.md)のメニュー・編集UIと、ノートのファイル保存の基本処理を再利用します。

@@ -1,5 +1,7 @@
 # Notepad Core
 
+[リファイン運用レポート](./REFINEMENT_REPORT.md)に、段階的な整理の経過・影響範囲と、設計者・Codexによる振り返りを記録しています。
+
 Notepad系サンプルは刷新中です。旧実装と旧テストの削除はコミット`8f82b52`に記録しています。
 [通常版のNotepad.Default](../InteractionFlow.Samples.Notepad.Default/README.md)は共通フローへConsoleとファイル保存を接続しています。
 [Secure版](../InteractionFlow.Samples.Notepad.Secure/README.md)は同じフローへ認証と暗号化保存を接続しています。
